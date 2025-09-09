@@ -1,0 +1,105 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "src/assets/fonts/BalooBhaijaan2-VariableFont_wght.ttf",
+      "sha1": "b5f398de904c506d5c755e59ce0eac6e686884c3"
+    },
+    {
+      "path": "src/assets/fonts/CORBELB.TTF",
+      "sha1": "342fd9fa6cbfa8ac57fb03fe708a2e1be2c65fcd"
+    },
+    {
+      "path": "src/assets/fonts/Corbel Bold Italic.ttf",
+      "sha1": "172eabc4269b30a6bf6af10ff0996ab30a386154"
+    },
+    {
+      "path": "src/assets/fonts/Corbel Bold.ttf",
+      "sha1": "df15b7208abd3b63dfbbc6a08e7e2fb4da30aca7"
+    },
+    {
+      "path": "src/assets/fonts/Corbel Italic.ttf",
+      "sha1": "3145a3b9bfb5da50eb73d0607e7d7cd940add258"
+    },
+    {
+      "path": "src/assets/fonts/Corbel Regular.ttf",
+      "sha1": "f3e8b154c1ba6f95a01bba34b418370babee3a8f"
+    },
+    {
+      "path": "src/assets/fonts/Corbel.TTF",
+      "sha1": "767edb679509263014fceeec735de2fce2ff3ca6"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Black.ttf",
+      "sha1": "91e177a4faa6ba155d583eb54927c46a824e9747"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-BlackItalic.ttf",
+      "sha1": "a1c6bf306b625fdddce053cbcef3b0995a9fc690"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Bold.ttf",
+      "sha1": "ab784d6541b3ac86e3ad5e8a0941e80f1844983f"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-BoldItalic.ttf",
+      "sha1": "1a678915fd091d95120ce50bb845bcf921987c9a"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-ExtraBold.ttf",
+      "sha1": "39972229860e5ec379527f6d87b5aff21a6183a7"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-ExtraBoldItalic.ttf",
+      "sha1": "aa515bfd2fce2c5bb2a839873bb41b005db7dc70"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Italic-VariableFont_wght.ttf",
+      "sha1": "e27253a59f05a1a622ff8be64c9fa785ef14620e"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Italic.ttf",
+      "sha1": "0cc67d2f85d70ff024f6ca4c85a68258e5058519"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Light.ttf",
+      "sha1": "1aecf6ec3bf57022dd796aadc8b7738f000a4286"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-LightItalic.ttf",
+      "sha1": "3ec17afc0633a3a5fe9ffe7bf6ae43b53465ce0b"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Medium.ttf",
+      "sha1": "abb23ed443b2ee8f51e1fe843c8055bc7635a238"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-MediumItalic.ttf",
+      "sha1": "da492811edc861305072203386f2115ae40eff83"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-Regular.ttf",
+      "sha1": "f9148d192a8bf4b984d82f60f658aeadd2c133d3"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-SemiBold.ttf",
+      "sha1": "21b09a00065c5800021b6d2c969c83496f7d4d06"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-SemiBoldItalic.ttf",
+      "sha1": "afc6e71c39a009561b49e1a4907c19941ff39d0c"
+    },
+    {
+      "path": "src/assets/fonts/Figtree-VariableFont_wght.ttf",
+      "sha1": "1a2c3b4b2e4e4f6831124e10de6703f517e09509"
+    },
+    {
+      "path": "src/assets/fonts/corbeli.ttf",
+      "sha1": "31079b23d2ad728989d219790fb0b759f73c0d79"
+    },
+    {
+      "path": "src/assets/fonts/corbelz.ttf",
+      "sha1": "b63aa5179b069613d0a6037071bd0c9b50d861ab"
+    }
+  ]
+}

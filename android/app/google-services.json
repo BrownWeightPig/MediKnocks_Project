@@ -1,26 +1,68 @@
 {
   "project_info": {
-    "project_number": "Please put your google-services.json",
-    "project_id": "Please put your google-services.json",
-    "storage_bucket": "Please put your google-services.json"
+    "project_number": "188232379712",
+    "project_id": "mediknocks-80fa0",
+    "storage_bucket": "mediknocks-80fa0.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "Please put your google-services.json",
+        "mobilesdk_app_id": "1:188232379712:android:5f6136fd8fd4260acedea5",
         "android_client_info": {
-          "package_name": "com.sendbird.chat.sample.reactnative"
+          "package_name": "com.mediknocksapp.login"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "188232379712-eoj4v1geavbkh1ano8u050nbmehaa7oh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mediknocksapp.login",
+            "certificate_hash": "2048a03b566c6adfe097eebabdb9628c8d80156d"
+          }
+        },
+        {
+          "client_id": "188232379712-icvn9tg97ehidks5ho2lavegr7ddfj38.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mediknocksapp.login",
+            "certificate_hash": "fce03b250cb50a7cd33b49b4311b95197b8f53f0"
+          }
+        },
+        {
+          "client_id": "188232379712-qf1sgnfn8gl7lpljplsloap0aptu8gd4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mediknocksapp.login",
+            "certificate_hash": "a22ab3ec9a180cedbc037624eb516e389c999e89"
+          }
+        },
+        {
+          "client_id": "188232379712-6g8sqpmc74gaq447o0r3i8d8jd52bfv7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "Please put your google-services.json"
+          "current_key": "AIzaSyCgn_3mPaQdFx-BnQy0sXQ9T2UFjtxrOSI"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "188232379712-6g8sqpmc74gaq447o0r3i8d8jd52bfv7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "188232379712-6clfceu84u3hvbjfhfoq76jdef14v26j.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.mediknocksapp.login",
+                "app_store_id": "6737291462"
+              }
+            }
+          ]
         }
       }
     }

@@ -1,16 +1,20 @@
-import {Permission, PERMISSIONS, requestMultiple, requestNotifications} from 'react-native-permissions';
-import {Platform} from 'react-native';
-import {logger} from './logger';
+import { Permission, PERMISSIONS, requestMultiple, requestNotifications } from 'react-native-permissions';
+import { Platform } from 'react-native';
+import { logger } from './logger';
 
 class PermissionHandler {
   get basicPermissions() {
     const permissions: Permission[] = [];
 
     if (Platform.OS === 'android') {
-      permissions.push(PERMISSIONS.ANDROID.CAMERA);
+      permissions.push(PERMISSIONS.ANDROID.CAMERA, PERMISSIONS.ANDROID.RECORD_AUDIO, PERMISSIONS.ANDROID.BLUETOOTH_CONNECT);  // 마이크 권한 추가
 
       if (Platform.Version > 32) {
-        permissions.push(PERMISSIONS.ANDROID.READ_MEDIA_AUDIO, PERMISSIONS.ANDROID.READ_MEDIA_IMAGES, PERMISSIONS.ANDROID.READ_MEDIA_VIDEO);
+        permissions.push(
+          PERMISSIONS.ANDROID.READ_MEDIA_AUDIO,
+          //PERMISSIONS.ANDROID.READ_MEDIA_IMAGES,
+          //PERMISSIONS.ANDROID.READ_MEDIA_VIDEO
+        );
       } else if (Platform.Version > 28) {
         permissions.push(PERMISSIONS.ANDROID.READ_EXTERNAL_STORAGE);
       } else {
@@ -19,7 +23,7 @@ class PermissionHandler {
     }
 
     if (Platform.OS === 'ios') {
-      permissions.push(PERMISSIONS.IOS.CAMERA, PERMISSIONS.IOS.PHOTO_LIBRARY);
+      permissions.push(PERMISSIONS.IOS.CAMERA, PERMISSIONS.IOS.PHOTO_LIBRARY, PERMISSIONS.IOS.MICROPHONE);  // 마이크 권한 추가
     }
 
     return permissions;

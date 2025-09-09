@@ -26,6 +26,8 @@ class NotificationOpenHandler {
       id: ANDROID_NOTIFICATION_CHANNEL_ID,
       name: 'Default Channel',
       importance: AndroidImportance.HIGH,
+      sound: undefined,
+      vibration: false,
     });
   }
 
@@ -43,10 +45,6 @@ class NotificationOpenHandler {
       });
     }
 
-    /**
-     * In Android, data-only messages received through Firebase in the background are parsed, and then displayed as local notifications using Notifee.
-     * They are also processed through the Notifee background handler, so there is no separate handling of initial notifications.
-     * */
     if (Platform.OS === 'android') {
       // NOOP
     }
@@ -57,18 +55,52 @@ class NotificationOpenHandler {
    * */
   public startOnForeground(): Unsubscribe {
     const unsubscribes: Unsubscribe[] = [];
-
+    
     if (Platform.OS === 'ios') {
-      PushNotificationIOS.addEventListener('localNotification', async notification => {
-        const data = notification.getData();
-        if (data.userInteraction === 1 && isSendbirdNotification(data)) {
-          const payload = parseSendbirdNotification(data);
-          this.handlers.onForeground(payload);
+      // FCM 메시지 핸들러
+      const messageUnsubscribe = messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
+        console.log('Foreground FCM message received:', message);
+      
+        if (isSendbirdNotification(message.data)) {
+          const sendbird = parseSendbirdNotification(message.data);
+          const currentRoute = navigationRef.getCurrentRoute();
+          
+          // 현재 화면이 GroupChannel이고 같은 채널을 보고 있는 경우 알림 표시하지 않음
+          if (currentRoute?.name === Routes.GroupChannel) {
+            const params = currentRoute.params as { channelUrl: string };
+            if (params.channelUrl === sendbird.channel.channel_url) {
+              return;
+            }
+          }
+          
+          // 다른 화면이거나 다른 채널을 보고 있을 때는 알림 표시
+          await PushNotificationIOS.addNotificationRequest({
+            id: String(sendbird.message_id),
+            title: sendbird.sender?.name || 'New Message',
+            body: sendbird.message,
+            sound: '', // 소리 제거 (빈 문자열)
+            userInfo: message.data,
+          });
         }
       });
-      unsubscribes.push(() => PushNotificationIOS.removeEventListener('localNotification'));
+  
+      // 로컬 알림 클릭 이벤트 핸들러
+      const notificationUnsubscribe = () => {
+        PushNotificationIOS.addEventListener('localNotification', async notification => {
+          const data = notification.getData();
+          if (data.userInteraction === 1 && isSendbirdNotification(data)) {
+            const payload = parseSendbirdNotification(data);
+            this.handlers.onForeground(payload);
+          }
+        });
+      };
+  
+      unsubscribes.push(
+        messageUnsubscribe,
+        notificationUnsubscribe
+      );
     }
-
+    
     if (Platform.OS === 'android') {
       unsubscribes.push(
         Notifee.onForegroundEvent(async ({type, detail}) => {
@@ -80,25 +112,17 @@ class NotificationOpenHandler {
         }),
       );
     }
-
+    
     return () => {
       unsubscribes.forEach(unsubscribe => unsubscribe());
     };
   }
+  
 
   /**
    * It handles the received, pressed notifications while in background.
    * */
   public startOnBackground() {
-    /**
-     * Sendbird does not supports "silent notification(data-only message)"
-     * Notifications including alerts received in the background, automatically display as notification popups
-     *
-     * If you want to customize notification data before displaying, please refer below link.
-     * @link https://developer.apple.com/documentation/usernotifications/modifying_content_in_newly_delivered_notifications
-     *
-     * To enable mutable-content, go to the Settings > Chat > Push notification > Push notification credentials on your [dashboard](https://dashboard.sendbird.com/application-id/settings/push-notifications)
-     * */
     if (Platform.OS === 'ios') {
       // NOOP
     }
@@ -112,36 +136,59 @@ class NotificationOpenHandler {
         }
       });
 
-      /**
-       * Display data-only message
-       *
-       * In Android, "data-only message" received through Firebase in the background are parsed, and then displayed as local notifications using Notifee.
-       * They are also processed through the Notifee background handler, so there is no separate handling of initial notifications.
-       * */
       messaging().setBackgroundMessageHandler(async (message: FirebaseMessagingTypes.RemoteMessage) => {
         if (isSendbirdNotification(message.data)) {
           const sendbird = parseSendbirdNotification(message.data);
-          await Notifee.displayNotification({
-            id: String(sendbird.message_id),
-            title: `${sendbird.channel.name || sendbird.sender?.name || 'Message received'}`,
-            body: sendbird.message,
-            data: message.data,
-            android: {
-              channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
-              importance: 4,
-              largeIcon: sendbird.sender?.profile_url || sendbird.channel.channel_url,
-              circularLargeIcon: true,
-              pressAction: {id: 'default'},
-              showTimestamp: true,
-              timestamp: sendbird.created_at,
-            },
-          });
+          await this.displayNotification(sendbird, message.data);
+        }
+      });
+
+      // Add foreground message handler
+      messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
+        console.log('Message handled in the background/quit state!', message);
+        if (isSendbirdNotification(message.data)) {
+          const sendbird = parseSendbirdNotification(message.data);
+          await this.displayNotification(sendbird, message.data);
         }
       });
     }
   }
-}
 
+  private async displayNotification(sendbird: SendbirdDataPayload, data: any) {
+    const currentRoute = navigationRef.getCurrentRoute()?.name;
+    const isGroupChannelScreen = currentRoute === Routes.GroupChannel;
+  
+    // GroupChannelScreen에서 알림 표시 생략
+    if (isGroupChannelScreen) return;
+  
+    await Notifee.displayNotification({
+      id: String(sendbird.message_id),
+      title: `${sendbird.sender?.name}`,
+      body: sendbird.message,
+      data: data,
+      android: {
+        channelId: ANDROID_NOTIFICATION_CHANNEL_ID,
+        importance: AndroidImportance.HIGH,
+        largeIcon: sendbird.sender?.profile_url || sendbird.channel.channel_url,
+        circularLargeIcon: true,
+        pressAction: { id: 'default' },
+        showTimestamp: true,
+        timestamp: sendbird.created_at,
+        sound: undefined,
+      },
+    });
+  
+    if (Platform.OS === 'ios') {
+      PushNotificationIOS.addNotificationRequest({
+        id: String(sendbird.message_id),
+        title: `${sendbird.sender?.name}`,
+        body: sendbird.message,
+        sound: '', // iOS 소리 제거 (빈 문자열)
+        userInfo: data,
+      });
+    }
+  }
+}  
 export const notificationHandler = new NotificationOpenHandler({
   /**
    * Handle the case where the notification popup is tapped while in the "quit state"

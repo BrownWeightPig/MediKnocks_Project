@@ -36,7 +36,6 @@ const SendingStatus = ({channel, message}: Props) => {
     return (
       <View style={styles.unreadCountContainer}>
         {element}
-        <Text style={[styles.unreadCount, {color: colors.onBackground03}]}>{`(${unreadMemberCount})`}</Text>
       </View>
     );
   };
@@ -54,7 +53,7 @@ const SendingStatus = ({channel, message}: Props) => {
       if (channel.getUnreadMemberCount(message) > 0) {
         return withUnreadCount(<Icon icon={'done'} size={16} color={colors.onBackground03} />);
       } else {
-        return <Icon icon={'done'} size={16} color={colors.secondary} />;
+        return <Icon icon={'done'} size={16} color={'#01B6CD'} />;
       }
     }
   }
