@@ -182,15 +182,21 @@ const ChooseClinicScreen = () => {
     }, [language])
   );
 
-  // Handle WebSocket messages
+  // Handle WebSocket messages - useRef to keep stable reference
+  const processStatusUpdateRef = useRef<((res: any) => void) | null>(null);
+
   const handleWebSocketMessage = useCallback((message: any) => {
     console.log('ChooseClinicScreen - WebSocket message received:', message);
     if (message.type === 'STATUS_UPDATE' && message.success) {
       console.log('ChooseClinicScreen - WebSocket STATUS_UPDATE data:', message.data);
       const res = { data: message.data };
-      processStatusUpdate(res);
+      if (processStatusUpdateRef.current) {
+        processStatusUpdateRef.current(res);
+      } else {
+        console.warn('processStatusUpdateRef.current is not set yet');
+      }
     }
-  }, [processStatusUpdate]);
+  }, []);
 
   // Function to process all status flags and update UI state
   const processAllStatuses = useCallback((
@@ -213,6 +219,7 @@ const ChooseClinicScreen = () => {
     roomId: string,
     userSelectMedicalDep: any
   ) => {
+    console.log('🔴 processAllStatuses CALLED!');
     console.log('====================');
     console.log('Status flags:');
     console.log('status:', status);
@@ -249,22 +256,19 @@ const ChooseClinicScreen = () => {
     const isAwaitingPayment = waitPayStatus === 'Y' || (typeof waitPayStatus === 'boolean' && waitPayStatus === true);
     const hasPreChannel = isPreExamInProgress || isOpenPreChannel === 'Y' || (typeof isOpenPreChannel === 'boolean' && isOpenPreChannel === true);
 
-    if (isAwaitingPayment) {
-      console.log('💳 대기 중인 결제가 있음 - 결제 화면으로 이동');
-      setIsAwaitingPrePayment(true);
-      setPaymentDueTime(paymentDueTime || null);
-      setHasPreChannel(false);
-      setChannelUrl(null);
-      setIsMatchingInProgress(false);
-    } else if (isPreExamInProgress) {
+    // Check status first - if already in progress, ignore payment status
+    if (isPreExamInProgress) {
       console.log('💬 예진 진행 중 - 매칭 화면 표시');
+      console.log('Before setIsMatchingInProgress(true)');
       setIsMatchingInProgress(true);
+      console.log('After setIsMatchingInProgress(true)');
       setHasPreChannel(false);
       setChannelUrl(channelUrl || null);
       setIsAwaitingPrePayment(false);
       setPaymentDueTime(null);
 
       // Set matching info for pre-examination
+      console.log('Setting matchingInfo for PRE_EXAMINATION_IN_PROGRESS');
       setMatchingInfo({
         status: 'PRE_EXAMINATION_IN_PROGRESS',
         department: 'Pre-examination',
@@ -342,6 +346,15 @@ const ChooseClinicScreen = () => {
       setChannelUrl(null);
       setIsAwaitingPrePayment(false);
       setPaymentDueTime(null);
+    } else if (isAwaitingPayment && !isPreExamInProgress && !isMainConsultation) {
+      // Only show payment screen if not already in a consultation
+      console.log('💳 대기 중인 결제가 있음 - 결제 화면으로 이동');
+      setIsAwaitingPrePayment(true);
+      setPaymentDueTime(paymentDueTime || null);
+      setHasPreChannel(false);
+      setChannelUrl(null);
+      setIsMatchingInProgress(false);
+      setMainConsultationChannelUrl(null);
     } else {
       console.log('✅ 새로운 예진 가능 상태');
       const hasPreExamRecord = isOpenPreHistory === 'Y';
@@ -366,7 +379,7 @@ const ChooseClinicScreen = () => {
     }
 
     setIsLoading(false);
-  }, []);
+  }, [setIsFullConsultation, setMainConsultationChannelUrl]);
 
   // Process status update from either WebSocket or HTTP response
   const processStatusUpdate = useCallback((res: any) => {
@@ -429,21 +442,39 @@ const ChooseClinicScreen = () => {
     );
   }, [processAllStatuses]);
 
+  // Update processStatusUpdateRef whenever processStatusUpdate changes
+  useEffect(() => {
+    processStatusUpdateRef.current = processStatusUpdate;
+  }, [processStatusUpdate]);
+
   // Set up WebSocket connection when component mounts
   useEffect(() => {
+    console.log('🟢 ChooseClinic WebSocket setup - email:', userInfo?.email);
     if (userInfo?.email) {
       // Connect WebSocket
+      console.log('🟢 Connecting WebSocket for ChooseClinic...');
       WebSocketManager.connect(userInfo.email);
 
       // Add message handler
+      console.log('🟢 Adding WebSocket handler for ChooseClinic');
       WebSocketManager.addMessageHandler(handleWebSocketMessage);
+
+      // Request initial status
+      setTimeout(() => {
+        console.log('🟢 Requesting initial status from ChooseClinic');
+        WebSocketManager.send({
+          type: 'GET_STATUS',
+          userEmail: userInfo.email
+        });
+      }, 1000);
     }
 
     // Cleanup: remove handler when component unmounts
     return () => {
+      console.log('🔴 Removing WebSocket handler for ChooseClinic');
       WebSocketManager.removeMessageHandler(handleWebSocketMessage);
     };
-  }, [userInfo?.email, handleWebSocketMessage]);
+  }, [userInfo?.email]);
 
   // Check user pre-examination status and update UI accordingly
   useFocusEffect(

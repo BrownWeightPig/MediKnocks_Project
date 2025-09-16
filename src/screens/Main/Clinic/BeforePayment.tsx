@@ -1,5 +1,5 @@
 // 요금제 선택 및 에스크로 결제 화면
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, Alert, ActivityIndicator, Dimensions, PixelRatio } from 'react-native';
 import { useStripe } from '@stripe/stripe-react-native';
 import axios from 'axios';
@@ -7,6 +7,7 @@ import { UserContext, UserContextType } from '../../../contexts/UserContext';
 import { useAppNavigation, Routes } from '../../../libs/navigation';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { APP_IP, AUTH_PORT } from '../../../../App'
+import WebSocketManager from '../../../services/WebSocketManager';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const scale = (size: number) => Math.round(PixelRatio.roundToNearestPixel(size * (SCREEN_WIDTH / 390)));
@@ -22,6 +23,46 @@ const BeforePayment: React.FC = () => {
   const [customerId, setCustomerId] = useState<string | null>((userInfo as any).stripeCustomerId || null);
   const [savedCards, setSavedCards] = useState<any[]>([]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
+  const [medicalHistoryId, setMedicalHistoryId] = useState<string | null>(null);
+  const [currentPaymentIntentId, setCurrentPaymentIntentId] = useState<string | null>(null);
+
+  // WebSocket 메시지 핸들러
+  const handleWebSocketMessage = useCallback((message: any) => {
+    console.log('BeforePayment - WebSocket message received:', message);
+    if (message.type === 'STATUS_UPDATE' && message.success) {
+      const data = message.data;
+      if (data.medical_history_id) {
+        console.log('BeforePayment - Received medical_history_id:', data.medical_history_id);
+        setMedicalHistoryId(data.medical_history_id);
+      }
+    }
+  }, []);
+
+  // WebSocket 연결 설정
+  useEffect(() => {
+    console.log('🟢 BeforePayment WebSocket setup - email:', userInfo?.email);
+    if (userInfo?.email) {
+      // WebSocket 연결
+      WebSocketManager.connect(userInfo.email);
+
+      // 메시지 핸들러 추가
+      WebSocketManager.addMessageHandler(handleWebSocketMessage);
+
+      // 초기 상태 요청
+      setTimeout(() => {
+        WebSocketManager.send({
+          type: 'GET_STATUS',
+          userEmail: userInfo.email
+        });
+      }, 1000);
+    }
+
+    // Cleanup
+    return () => {
+      console.log('🔴 Removing WebSocket handler for BeforePayment');
+      WebSocketManager.removeMessageHandler(handleWebSocketMessage);
+    };
+  }, [userInfo?.email, handleWebSocketMessage]);
 
   // 플랜 선택 처리
   const handleOptionSelect = (option: string, price: number) => {
@@ -156,6 +197,10 @@ const BeforePayment: React.FC = () => {
         paymentIntentId: paymentIntentId,
       }));
 
+      // 현재 컴포넌트의 state에도 저장
+      setCurrentPaymentIntentId(paymentIntentId);
+      console.log('BeforePayment - PaymentIntentId saved:', paymentIntentId);
+
       return { paymentIntent, ephemeralKey, customer, paymentIntentId };
     } catch (error) {
       console.error('Regular payment sheet error:', error);
@@ -214,11 +259,25 @@ const BeforePayment: React.FC = () => {
       } else {
         // 결제 성공 - 사용자 데이터 전송
         await sendUserData();
-        
+
+        // payment-complete로 보낼 데이터 로깅
+        const paymentCompleteData = {
+          email: userInfo.email,
+          paymentIntentId: currentPaymentIntentId || userInfo.paymentIntentId, // 현재 state 우선 사용
+          medical_history_id: medicalHistoryId // WebSocket에서 받은 값
+        };
+
+        console.log('=== payment-complete 요청 데이터 ===');
+        console.log('email:', paymentCompleteData.email);
+        console.log('paymentIntentId:', paymentCompleteData.paymentIntentId);
+        console.log('medical_history_id:', paymentCompleteData.medical_history_id);
+        console.log('================================');
+
         // 결제 완료 API 호출
         await axios.post(`http://${APP_IP}:${AUTH_PORT}/payment-complete`, {
-          email: userInfo.email,
-          paymentIntentId: userInfo.paymentIntentId
+          email: paymentCompleteData.email,
+          paymentIntentId: paymentCompleteData.paymentIntentId,
+          medical_history_id: paymentCompleteData.medical_history_id
         }, {
           headers: {
             'Content-Type': 'application/json',
