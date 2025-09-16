@@ -649,12 +649,14 @@ const ChooseClinicScreen = () => {
     console.log('새로운 예진 채널 생성 시도 (_startNewPreExamination)');
     console.log('요청 정보:', {
       url: `http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall`,
-      userEmail: userInfo.email
+      userEmail: userInfo.email,
+      lang: language
     });
     
     try {
         const res = await axios.post(`http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall`, {
           userEmail: userInfo.email,
+          lang: language, // Send current language setting
         });
         console.log('새로운 채널 생성 결과:', res.data);
         const { ChannelUrl: newChannelUrl, payment_due_time: newPaymentDueTime } = res.data;
@@ -748,12 +750,14 @@ const ChooseClinicScreen = () => {
             userEmail: userInfo.email,
             preFollowUp_ChannelUrl: followUp_ChannelUrl,
             preFollowUp_MH_id: followUp_MH_id,
+            lang: language,
           });
 
           const followUpResponse = await axios.post(`http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall/follow_up`, {
             userEmail: userInfo.email,
             preFollowUp_ChannelUrl: followUp_ChannelUrl,
             preFollowUp_MH_id: followUp_MH_id,
+            lang: language, // Send current language setting
           });
 
           console.log('/follow_up API 응답 (클라이언트):', followUpResponse.data);
@@ -875,6 +879,7 @@ const ChooseClinicScreen = () => {
                     'Ophthalmology': require('../../../assets/Active_Ophthalmology.png'),
                     'Orthopedic_Surgery': require('../../../assets/Active_Orthopedic_Surgery.png'),
                     'Otolaryngology_ENT': require('../../../assets/Active_Otolaryngology_ENT.png'),
+                    'Otolaryngology___ENT': require('../../../assets/Active_Otolaryngology_ENT.png'),  // Handle "Otolaryngology / ENT" after replacement
                     'Pediatrics': require('../../../assets/Active_Pediatrics.png'),
                     'Physical_Medicine_and_Rehabilitation': require('../../../assets/Active_Physical_Medicine_and_Rehabilitation.png'),
                     'Plastic_Surgery': require('../../../assets/Active_Plastic_Surgery.png'),
@@ -914,7 +919,9 @@ const ChooseClinicScreen = () => {
                     departmentToShow = 'I_dont_know';
                   }
 
-                  const departmentKey = departmentToShow.replace(/ /g, '_');
+                  // Replace both spaces and forward slashes with underscores for image key
+                  const departmentKey = departmentToShow.replace(/[ /]/g, '_');
+                  console.log('Department mapping - Original:', departmentToShow, '=> Key:', departmentKey);
                   const departmentImage = departmentImages[departmentKey] || require('../../../assets/Active_Idontknow.png');
                   
                   // Translate department names based on language
@@ -999,6 +1006,12 @@ const ChooseClinicScreen = () => {
                         en: 'Plastic\nSurgery'
                       },
                       'Otolaryngology ENT': {
+                        ko: '이비인후과',
+                        es: 'Otorrinolaringología',
+                        jp: '耳鼻咽喉科',
+                        en: 'Otolaryngology\nENT'
+                      },
+                      'Otolaryngology / ENT': {
                         ko: '이비인후과',
                         es: 'Otorrinolaringología',
                         jp: '耳鼻咽喉科',

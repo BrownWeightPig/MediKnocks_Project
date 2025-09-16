@@ -339,11 +339,16 @@ const GroupChannelScreen: React.FC = () => {
     const channelUrl = channel.url;
     
     let apiUrl = '';
-    let payload: any = { userEmail, channelUrl, ...answers };
+    let payload: any = { userEmail, channelUrl, ...answers, lang: language };
     let httpMethod: 'post' | 'get' = 'post';
 
     if (step === 11 && isButtonChoice && answers.answer1 === currentTexts.confirm) {
         apiUrl = `${API_BASE_URL}/pre_answer_confirm`;
+        console.log('=== Confirm 버튼 눌림 ===');
+        console.log('API URL:', apiUrl);
+        console.log('Method:', httpMethod);
+        console.log('Payload:', payload);
+        console.log('Language:', language);
     } else {
         switch (step) {
             case 1:
@@ -391,7 +396,18 @@ const GroupChannelScreen: React.FC = () => {
 
         if (apiUrl) {
           try {
-            await axios({ method: httpMethod, url: apiUrl, data: payload });
+            console.log('=== Axios 요청 전송 ===');
+            console.log('URL:', apiUrl);
+            console.log('Method:', httpMethod);
+            console.log('Data:', payload);
+            console.log('Language in payload:', payload.lang);
+            console.log('========================');
+
+            const response = await axios({ method: httpMethod, url: apiUrl, data: payload });
+            console.log('=== Axios 응답 ===');
+            console.log('Response:', response.data);
+            console.log('==================');
+
             await fetchCurrentStep(); 
           } catch (error: any) {
             logger.error(`[❌ Axios Error (Step ${step})] ${apiUrl}:`, error.response?.data || error.message || error);

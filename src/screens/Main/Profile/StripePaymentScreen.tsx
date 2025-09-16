@@ -12,6 +12,7 @@ import {
   Image,
   RefreshControl,
   TextInput,
+  BackHandler,
 } from "react-native";
 import {
   StripeProvider,
@@ -22,7 +23,7 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useLanguage } from "../../../contexts/LanguageContext";
 import { useUserContext } from "../../../contexts/UserContext";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import axios from "axios";
 import { APP_IP, APP_PORT } from "../../../../App";
 
@@ -48,6 +49,7 @@ const StripePaymentScreen: React.FC = () => {
   const { language } = useLanguage();
   const { createPaymentMethod, initPaymentSheet, presentPaymentSheet } = useStripe();
   const { userInfo, setUserInfo } = useUserContext();
+  const navigation = useNavigation();
 
   const [loading, setLoading] = useState(false);
   const [cardDetails, setCardDetails] = useState<CardFieldInput.Details>();
@@ -55,8 +57,24 @@ const StripePaymentScreen: React.FC = () => {
   const [loadingCards, setLoadingCards] = useState(true);
   const [showAddCard, setShowAddCard] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [customerId, setCustomerId] = useState<string | null>(userInfo.stripeCustomerId || null);
+  const [customerId, setCustomerId] = useState<string | null>((userInfo as any).stripeCustomerId || null);
   const [testPaymentLoading, setTestPaymentLoading] = useState(false);
+
+  // Hardware back button handler for Android
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        navigation.goBack();
+        return true; // Prevent default behavior
+      };
+
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+
+      return () => {
+        subscription.remove();
+      };
+    }, [navigation])
+  );
 
   // Handle test escrow payment with $5 hold
   const handleTestEscrowPayment = async () => {
@@ -156,7 +174,7 @@ const StripePaymentScreen: React.FC = () => {
     try {
       const billingDetails = {
         email: userInfo.email,
-        phone: userInfo.phone || "+1234567890",
+        phone: userInfo.phoneNumber || "+1234567890",
         address: {
           city: userInfo.city || "Houston",
           country: "US",
@@ -186,7 +204,7 @@ const StripePaymentScreen: React.FC = () => {
               paymentMethodId: paymentMethod.id,
               userInfo: {
                 name: `${userInfo.firstName} ${userInfo.lastName}`,
-                phone: userInfo.phoneNumber || userInfo.phone,
+                phone: userInfo.phoneNumber,
                 address: userInfo.address,
                 city: userInfo.city,
                 postalCode: userInfo.zipCode,

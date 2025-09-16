@@ -551,12 +551,21 @@ const PreviousInfoModal: React.FC<Props> = ({
         pastHistory: dataToSave.past_history || "",
         familyHistory: dataToSave.family_history || "",
         currentMedications: dataToSave.medication || "",
-        allergies: dataToSave.allergies || ""
+        allergies: dataToSave.allergies || "",
+        lang: language // Add current language setting
     };
     if (!isUserFemale) {
         payload.pregnancyPossibility = "";
     }
     setIsSubmitting(true);
+
+    // Log the request for debugging
+    console.log('=== PreviousInfoModal 저장 요청 ===');
+    console.log('URL:', `http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall/user_pastinfo_save`);
+    console.log('Language:', language);
+    console.log('Payload lang:', payload.lang);
+    console.log('================================');
+
     try {
         const response = await axios.post(`http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall/user_pastinfo_save`, payload);
         if (response.status === 200 || response.status === 201 && response.data.message) {

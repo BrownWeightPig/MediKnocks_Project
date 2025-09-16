@@ -231,7 +231,17 @@ const BeforePayment: React.FC = () => {
         return;
       }
 
-      const { paymentIntent, ephemeralKey, customer } = params;
+      const { paymentIntent, ephemeralKey, customer, paymentIntentId } = params;
+
+      // Store paymentIntentId immediately after getting it
+      if (paymentIntentId) {
+        setCurrentPaymentIntentId(paymentIntentId);
+        console.log('BeforePayment - PaymentIntentId from params:', paymentIntentId);
+      }
+
+      // Store paymentIntentId in a local variable to avoid closure issues
+      const localPaymentIntentId = paymentIntentId;
+
       const { error: initError } = await initPaymentSheet({
         customerId: customer || customerId,
         customerEphemeralKeySecret: ephemeralKey,
@@ -261,9 +271,15 @@ const BeforePayment: React.FC = () => {
         await sendUserData();
 
         // payment-complete로 보낼 데이터 로깅
+        console.log('=== Payment Intent ID 디버깅 ===');
+        console.log('localPaymentIntentId:', localPaymentIntentId);
+        console.log('currentPaymentIntentId:', currentPaymentIntentId);
+        console.log('userInfo.paymentIntentId:', userInfo.paymentIntentId);
+        console.log('=================================');
+
         const paymentCompleteData = {
           email: userInfo.email,
-          paymentIntentId: currentPaymentIntentId || userInfo.paymentIntentId, // 현재 state 우선 사용
+          paymentIntentId: localPaymentIntentId || currentPaymentIntentId || userInfo.paymentIntentId, // local 변수 우선 사용
           medical_history_id: medicalHistoryId // WebSocket에서 받은 값
         };
 
