@@ -899,7 +899,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
                     ...prev,
                     isSocialLogin: false, 
                   }));
-                  navigation.navigate(Routes.SetProfile);
+                  navigation.navigate(Routes.CreateAccount);
                 }}>
                 <Text style={styles.signUpText}>{currentTexts?.signUp || 'Sign up'}</Text>
               </TouchableOpacity>
