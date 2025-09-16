@@ -3,7 +3,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ToastAndroid, 
   Image, Platform, Modal, Dimensions, PixelRatio, Vibration, BackHandler, 
-  ActivityIndicator, NativeModules
+  ActivityIndicator, NativeModules, StatusBar
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppNavigation, Routes } from '../../../libs/navigation';
@@ -211,6 +211,11 @@ const ProfileScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <StatusBar 
+        barStyle="dark-content" 
+        backgroundColor="#F1F9FC"
+        translucent={false}
+      />
       <View style={styles.container}>
         <View style={styles.profileContainer}>
           <View style={styles.profileInfo}>
@@ -286,7 +291,7 @@ const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8F8F8',
+    backgroundColor: '#F1F9FC',
   },
   container: {
     flex: 1,

@@ -17,6 +17,7 @@ import {
   Animated,
   BackHandler,
   ToastAndroid,
+  StatusBar,
 } from 'react-native';
 import axios from 'axios';
 import FastImage from 'react-native-fast-image';
@@ -29,8 +30,10 @@ import messaging from '@react-native-firebase/messaging';
 import RNVoipPushNotification from 'react-native-voip-push-notification';
 import { AppLogger } from '../../../libs/logger';
 import TokenManager from '../../../libs/TokenManager';
-import { APP_IP, APP_PORT, AUTH_PORT } from '../../../../App';
+import { APP_IP, APP_PORT } from '../../../../App';
 import { Shadow } from 'react-native-shadow-2';
+import FloatingChatButton from '../../../components/FloatingChatButton';
+import WebSocketManager from '../../../services/WebSocketManager';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -55,10 +58,25 @@ const ChooseClinicScreen = () => {
   const { userInfo } = useContext(UserContext)!;
   const { language, setLanguage } = useLanguage();
   const [isLanguageModalVisible, setIsLanguageModalVisible] = useState(false);
+  const languageSlideAnim = useRef(new Animated.Value(0)).current;
   const { navigation } = useAppNavigation();
+
+  // Language modal animation
+  useEffect(() => {
+    if (isLanguageModalVisible) {
+      Animated.timing(languageSlideAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      languageSlideAnim.setValue(0);
+    }
+  }, [isLanguageModalVisible, languageSlideAnim]);
 
   const [hasPreChannel, setHasPreChannel] = useState(false);
   const [channelUrl, setChannelUrl] = useState<string | null>(null);
+  const [mainConsultationChannelUrl, setMainConsultationChannelUrl] = useState<string | null>(null);
   const [isFullConsultation, setIsFullConsultation] = useState(false); // true for 상담, false for 사전 상담
 
   const [isLoading, setIsLoading] = useState(false);
@@ -76,16 +94,19 @@ const ChooseClinicScreen = () => {
   const [preExamRecordInfo, setPreExamRecordInfo] = useState<{
     date: string | null;
     channelUrl: string | null;
+    mhId?: string | null;
     isFollowUpAvailable: boolean;
   }>({
     date: null,
     channelUrl: null,
+    mhId: null,
     isFollowUpAvailable: false,
   });
   const [_isActualModalVisible, _setActualModalVisible] = useState(false);
   const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   
   const [isMatchingInProgress, setIsMatchingInProgress] = useState(false);
+  const [currentConsultationStatus, setCurrentConsultationStatus] = useState<string>('IDLE');
   const [matchingInfo, setMatchingInfo] = useState<{
     status: string;
     department: string;
@@ -161,6 +182,255 @@ const ChooseClinicScreen = () => {
     }, [language])
   );
 
+  // Handle WebSocket messages
+  const handleWebSocketMessage = useCallback((message: any) => {
+    console.log('ChooseClinicScreen - WebSocket message received:', message);
+    if (message.type === 'STATUS_UPDATE' && message.success) {
+      console.log('ChooseClinicScreen - WebSocket STATUS_UPDATE data:', message.data);
+      const res = { data: message.data };
+      processStatusUpdate(res);
+    }
+  }, [processStatusUpdate]);
+
+  // Function to process all status flags and update UI state
+  const processAllStatuses = useCallback((
+    status: string,
+    isOpenPreChannel: string,
+    isPre: string,
+    channelUrl: string,
+    createdAt: string,
+    consultationInfo: any,
+    isOpenPreHistory: string,
+    mhId: string,
+    waitPayStatus: string,
+    paymentDueTime: string,
+    isWaitingDoctor: string,
+    user_followUp: string,
+    consultationStatus: string,
+    mainConsultationChannelUrl: string,
+    consultationFreeStatus: string,
+    prePaymentStatus: string,
+    roomId: string,
+    userSelectMedicalDep: any
+  ) => {
+    console.log('====================');
+    console.log('Status flags:');
+    console.log('status:', status);
+    console.log('isOpenPreChannel:', isOpenPreChannel);
+    console.log('isPre:', isPre);
+    console.log('channelUrl:', channelUrl);
+    console.log('createdAt:', createdAt);
+    console.log('isOpenPreHistory:', isOpenPreHistory);
+    console.log('mhId:', mhId);
+    console.log('waitPayStatus:', waitPayStatus);
+    console.log('paymentDueTime:', paymentDueTime);
+    console.log('isWaitingDoctor:', isWaitingDoctor);
+    console.log('consultationStatus:', consultationStatus);
+    console.log('mainConsultationChannelUrl:', mainConsultationChannelUrl);
+    console.log('consultationFreeStatus:', consultationFreeStatus);
+    console.log('prePaymentStatus:', prePaymentStatus);
+    console.log('roomId:', roomId);
+    console.log('user_followUp:', user_followUp);
+    console.log('consultationInfo:', consultationInfo);
+    console.log('userSelectMedicalDep:', userSelectMedicalDep);
+    console.log('====================');
+
+    // Check status using the new status field from server
+    const isPreExamInProgress = status === 'PRE_EXAMINATION_IN_PROGRESS';
+    const isWaitingForDoctor = status === 'WAITING_FOR_DOCTOR';
+    const isMainConsultation = status === 'MAIN_CONSULTATION_IN_PROGRESS';
+    const isMainConsultationWait = status === 'MAIN_CONSULTATION_WAIT';
+
+    // Update current consultation status
+    setCurrentConsultationStatus(status || 'IDLE');
+
+    // Fallback to old field checks for compatibility
+    // Server may send boolean or 'Y'/'N' string values
+    const isAwaitingPayment = waitPayStatus === 'Y' || (typeof waitPayStatus === 'boolean' && waitPayStatus === true);
+    const hasPreChannel = isPreExamInProgress || isOpenPreChannel === 'Y' || (typeof isOpenPreChannel === 'boolean' && isOpenPreChannel === true);
+
+    if (isAwaitingPayment) {
+      console.log('💳 대기 중인 결제가 있음 - 결제 화면으로 이동');
+      setIsAwaitingPrePayment(true);
+      setPaymentDueTime(paymentDueTime || null);
+      setHasPreChannel(false);
+      setChannelUrl(null);
+      setIsMatchingInProgress(false);
+    } else if (hasPreChannel) {
+      console.log('💬 예진 채널이 있음 - 채팅 화면으로 이동');
+      setHasPreChannel(true);
+      setChannelUrl(channelUrl || null);
+      setIsFullConsultation(isPre === 'Y');
+      setIsMatchingInProgress(false);
+      setIsAwaitingPrePayment(false);
+      setPaymentDueTime(null);
+      setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
+    } else if (isWaitingForDoctor) {
+      console.log('⏳ 매칭 진행 중 - 매칭 화면 표시');
+      setIsMatchingInProgress(true);
+      setHasPreChannel(false);
+      setChannelUrl(null);
+      setIsAwaitingPrePayment(false);
+      setPaymentDueTime(null);
+
+      let departmentName = 'General';
+      // Check userSelectMedicalDep directly first, then consultationInfo
+      if (userSelectMedicalDep) {
+        if (Array.isArray(userSelectMedicalDep) && userSelectMedicalDep.length > 0) {
+          departmentName = userSelectMedicalDep[0];
+          console.log('Using first department from userSelectMedicalDep array:', departmentName);
+        } else if (typeof userSelectMedicalDep === 'string') {
+          departmentName = userSelectMedicalDep;
+          console.log('Using userSelectMedicalDep string:', departmentName);
+        }
+      } else if (consultationInfo?.userSelectMedicalDep) {
+        const dep = consultationInfo.userSelectMedicalDep;
+        if (Array.isArray(dep) && dep.length > 0) {
+          departmentName = dep[0];
+          console.log('Using department from consultationInfo:', departmentName);
+        } else if (typeof dep === 'string') {
+          departmentName = dep;
+        }
+      } else {
+        console.log('No userSelectMedicalDep found, using default: General');
+      }
+
+      setMatchingInfo({
+        status: 'WAITING_FOR_DOCTOR',
+        department: departmentName,
+        estimatedTime: '5-10 minutes',
+      });
+    } else if (isMainConsultation || isMainConsultationWait) {
+      console.log(isMainConsultation ? '🔄 본진 진행 중 - 매칭 화면 + FloatingChatButton 표시' : '⏳ 본진 매칭 대기 중');
+
+      // userSelectMedicalDep의 첫 번째 진료과 사용
+      let departmentForMatching = 'General';
+      if (userSelectMedicalDep) {
+        if (Array.isArray(userSelectMedicalDep) && userSelectMedicalDep.length > 0) {
+          departmentForMatching = userSelectMedicalDep[0];
+          console.log('Using first department from userSelectMedicalDep:', departmentForMatching);
+        } else if (typeof userSelectMedicalDep === 'string') {
+          departmentForMatching = userSelectMedicalDep;
+          console.log('Using userSelectMedicalDep string:', departmentForMatching);
+        }
+      } else {
+        console.log('No userSelectMedicalDep found, using default: General');
+      }
+
+      setMatchingInfo({
+        status: status,
+        department: departmentForMatching,
+        estimatedTime: '5-10 minutes',
+      });
+      setIsMatchingInProgress(true);
+      setMainConsultationChannelUrl(mainConsultationChannelUrl || null);
+      setHasPreChannel(false);
+      setChannelUrl(null);
+      setIsAwaitingPrePayment(false);
+      setPaymentDueTime(null);
+    } else {
+      console.log('✅ 새로운 예진 가능 상태');
+      const hasPreExamRecord = isOpenPreHistory === 'Y';
+      if (hasPreExamRecord) {
+        console.log('📋 이전 예진 기록이 있음');
+        setPreExamRecordInfo({
+          date: createdAt || null,
+          channelUrl: channelUrl || null,
+          mhId: mhId || null,
+          isFollowUpAvailable: user_followUp === 'Y'
+        });
+      } else {
+        console.log('📭 이전 예진 기록이 없음');
+        setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
+      }
+      setIsMatchingInProgress(false);
+      setHasPreChannel(false);
+      setChannelUrl(null);
+      setIsAwaitingPrePayment(false);
+      setPaymentDueTime(null);
+      setMainConsultationChannelUrl(null);
+    }
+
+    setIsLoading(false);
+  }, []);
+
+  // Process status update from either WebSocket or HTTP response
+  const processStatusUpdate = useCallback((res: any) => {
+    console.log('예진 상담사 화면 결정 결과 (클라이언트): ', JSON.stringify(res.data, null, 2));
+
+    if (res.data.success === false) {
+      console.warn('Status update success:false:', res.data.message);
+      setIsMatchingInProgress(false);
+      setHasPreChannel(false);
+      setChannelUrl(null);
+      setIsAwaitingPrePayment(false);
+      setPaymentDueTime(null);
+      setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
+      setMainConsultationChannelUrl(null);
+      setIsLoading(false);
+      return;
+    }
+
+    const {
+      status,
+      isOpenPreChannel,
+      isPre,
+      channelUrl,
+      createdAt,
+      consultationInfo,
+      isOpenPreHistory,
+      mhId,
+      waitPayStatus,
+      paymentDueTime,
+      isWaitingDoctor,
+      user_followUp,
+      consultationStatus,
+      mainConsultationChannelUrl,
+      consultationFreeStatus,
+      prePaymentStatus,
+      roomId,
+      userSelectMedicalDep,
+    } = res.data;
+
+    // Process the status and update states accordingly
+    processAllStatuses(
+      status || 'IDLE',
+      isOpenPreChannel,
+      isPre,
+      channelUrl,
+      createdAt,
+      consultationInfo,
+      isOpenPreHistory,
+      mhId,
+      waitPayStatus,
+      paymentDueTime,
+      isWaitingDoctor,
+      user_followUp,
+      consultationStatus,
+      mainConsultationChannelUrl,
+      consultationFreeStatus,
+      prePaymentStatus,
+      roomId,
+      userSelectMedicalDep
+    );
+  }, [processAllStatuses]);
+
+  // Set up WebSocket connection when component mounts
+  useEffect(() => {
+    if (userInfo?.email) {
+      // Connect WebSocket
+      WebSocketManager.connect(userInfo.email);
+
+      // Add message handler
+      WebSocketManager.addMessageHandler(handleWebSocketMessage);
+    }
+
+    // Cleanup: remove handler when component unmounts
+    return () => {
+      WebSocketManager.removeMessageHandler(handleWebSocketMessage);
+    };
+  }, [userInfo?.email, handleWebSocketMessage]);
+
   // Check user pre-examination status and update UI accordingly
   useFocusEffect(
     React.useCallback(() => {
@@ -172,149 +442,14 @@ const ChooseClinicScreen = () => {
           setIsAwaitingPrePayment(false);
           setPaymentDueTime(null);
           setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
+          setMainConsultationChannelUrl(null);
           return;
         }
-        setIsLoading(true);
-        try {
-          console.log('유저 email (클라이언트): ', userInfo.email);
-          const res = await axios.post(`http://${APP_IP}:${AUTH_PORT}/UserProfile/getUserPreStatus`, {
-            userEmail: userInfo.email,
-          });
-
-          console.log('예진 상담사 화면 결정 결과 (클라이언트): ', JSON.stringify(res.data, null, 2));
-
-          if (res.data.success === false) {
-            console.warn('getUserPreStatus API가 success:false를 반환했습니다:', res.data.message);
-            setIsMatchingInProgress(false);
-            setHasPreChannel(false);
-            setChannelUrl(null);
-            setIsAwaitingPrePayment(false);
-            setPaymentDueTime(null);
-            setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
-            setIsLoading(false);
-            return;
-          }
-
-          const {
-            medical_history_id: apiResponseMedicalHistoryId,
-            userPreStatus,
-            userStatus,
-            user_followUp,
-            userChannelUrl: userChannelUrlFromApi,
-            payment_due_time: paymentDueTimeFromApi,
-            preFollowUp_ChannelUrl: preFollowUpChannelUrlFromApi,
-            userMedical,
-            userSelectMedicalDep,
-            matchingDepartment,
-            estimatedWaitTime,
-          } = res.data;
-          
-          console.log('=== 매칭 상태 정보 ===');
-          console.log('userStatus (매칭 중 여부):', userStatus);
-          console.log('userPreStatus (예진 상태):', userPreStatus);
-          console.log('userSelectMedicalDep (선택한 진료과):', userSelectMedicalDep);
-          console.log('matchingDepartment (매칭 진료과 - legacy):', matchingDepartment);
-          console.log('예상 대기 시간:', estimatedWaitTime);
-          console.log('====================');
-
-          if (userMedical && userMedical.emrInfo && Array.isArray(userMedical.emrInfo) && userMedical.emrInfo.length > 0) {
-            const emrDetails = userMedical.emrInfo[0];
-          } else if (apiResponseMedicalHistoryId) {
-            console.log('No EMR details found in userMedical.emrInfo, but found root medical_history_id. Passing this ID to GroupChannelScreen.');
-          } else {
-            console.log('Neither userMedical.emrInfo nor a root medical_history_id was found. Setting EMR data for nav to null.');
-          }
-          
-          // Update state based on matching status
-          // Check for channel URL first - if it exists, show chat button regardless of status
-          if (userChannelUrlFromApi && typeof userChannelUrlFromApi === 'string' && userChannelUrlFromApi.trim() !== "") {
-            console.log('📱 채널 URL 존재 - 채팅 버튼 표시:', userChannelUrlFromApi);
-            console.log('userStatus:', userStatus, 'userPreStatus:', userPreStatus);
-            
-            // Determine if it's full consultation or pre-examination
-            // If userStatus is true OR both are true → consultation
-            // If only userPreStatus is true → pre-examination
-            const isConsultation = userStatus === true; // true면 상담, false면 사전 상담
-            
-            setIsMatchingInProgress(false);
-            setHasPreChannel(true);
-            setChannelUrl(userChannelUrlFromApi.trim());
-            setIsFullConsultation(isConsultation);
-            setIsAwaitingPrePayment(!!(paymentDueTimeFromApi && typeof paymentDueTimeFromApi === 'string' && paymentDueTimeFromApi.trim() !== ""));
-            setPaymentDueTime((paymentDueTimeFromApi && typeof paymentDueTimeFromApi === 'string' && paymentDueTimeFromApi.trim() !== "") ? paymentDueTimeFromApi.trim() : null);
-            setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
-          } else if (userStatus === true) {
-            console.log('🔄 매칭 중 상태로 UI 변경');
-            setIsMatchingInProgress(true);
-            setMatchingInfo({
-              status: 'matching',
-              department: userSelectMedicalDep || matchingDepartment || 'General',
-              estimatedTime: estimatedWaitTime || '5-10 minutes',
-            });
-            setHasPreChannel(false);
-            setChannelUrl(null);
-            setIsFullConsultation(true); // userStatus true면 상담
-            setIsAwaitingPrePayment(false);
-            setPaymentDueTime(null);
-            setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
-          } else if (userPreStatus === true) {
-            setIsMatchingInProgress(false);
-            setHasPreChannel(true);
-            setIsFullConsultation(false); // userPreStatus만 true면 사전 상담
-            let targetChannelUrl = null;
-            if (userChannelUrlFromApi && typeof userChannelUrlFromApi === 'string' && userChannelUrlFromApi.trim() !== "") {
-              targetChannelUrl = userChannelUrlFromApi.trim();
-            }
-            else if (preFollowUpChannelUrlFromApi && typeof preFollowUpChannelUrlFromApi === 'string' && preFollowUpChannelUrlFromApi.trim() !== "") {
-              targetChannelUrl = preFollowUpChannelUrlFromApi.trim();
-            }
-            setChannelUrl(targetChannelUrl);
-            setIsAwaitingPrePayment(!!(paymentDueTimeFromApi && typeof paymentDueTimeFromApi === 'string' && paymentDueTimeFromApi.trim() !== ""));
-            setPaymentDueTime((paymentDueTimeFromApi && typeof paymentDueTimeFromApi === 'string' && paymentDueTimeFromApi.trim() !== "") ? paymentDueTimeFromApi.trim() : null);
-            setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false }); 
-          } else { 
-            setIsMatchingInProgress(false);
-            setHasPreChannel(false);
-            setChannelUrl(null);
-            setIsFullConsultation(false); // Reset to default
-            setIsAwaitingPrePayment(false);
-            setPaymentDueTime(null);
-
-            const emrInfoForDate = userMedical?.emrInfo?.[0]; 
-
-            if (user_followUp === true && preFollowUpChannelUrlFromApi && typeof preFollowUpChannelUrlFromApi === 'string' && preFollowUpChannelUrlFromApi.trim() !== "") {
-              let recordDate: string | null = null;
-              if (emrInfoForDate && emrInfoForDate.createdAt) {
-                recordDate = formatDateForModal(emrInfoForDate.createdAt);
-              } else if (userMedical && userMedical.createdAt) { 
-                console.warn("emrInfo[0].createdAt is missing for date formatting, falling back to userMedical.createdAt");
-                recordDate = formatDateForModal(userMedical.createdAt);
-              }
-
-              setPreExamRecordInfo({
-                date: recordDate,
-                channelUrl: preFollowUpChannelUrlFromApi.trim(),
-                isFollowUpAvailable: true,
-              });
-            } else {
-              setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
-            }
-          }
-        } catch (err: any) {
-          console.error('❌ getUserPreStatus 에러 (클라이언트 전체 에러 객체):', err.isAxiosError ? err.toJSON() : err);
-          setIsMatchingInProgress(false);
-          setHasPreChannel(false);
-          setChannelUrl(null);
-          setIsFullConsultation(false);
-          setIsAwaitingPrePayment(false);
-          setPaymentDueTime(null);
-          setPreExamRecordInfo({ date: null, channelUrl: null, isFollowUpAvailable: false });
-        } finally {
-          setIsLoading(false);
-        }
+        // Loading state will be managed by WebSocket status updates
+        setIsLoading(false);
       };
       checkPreStatus();
-    }, [userInfo.email, language]) 
+    }, [userInfo.email, processStatusUpdate])
   );
 
   // Register push notification tokens for calls
@@ -467,6 +602,11 @@ const ChooseClinicScreen = () => {
   // Create new pre-examination channel
   const _startNewPreExamination = async () => {
     console.log('새로운 예진 채널 생성 시도 (_startNewPreExamination)');
+    console.log('요청 정보:', {
+      url: `http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall`,
+      userEmail: userInfo.email
+    });
+    
     try {
         const res = await axios.post(`http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall`, {
           userEmail: userInfo.email,
@@ -488,8 +628,20 @@ const ChooseClinicScreen = () => {
             language === 'ko' ? '채널 생성에 실패했습니다.' : 'Channel creation failed.'
           );
         }
-    } catch (error) {
+    } catch (error: any) {
         console.error('❌ _startNewPreExamination 에러:', error);
+        if (error.response) {
+          console.error('서버 응답 에러:', {
+            status: error.response.status,
+            data: error.response.data,
+            headers: error.response.headers
+          });
+        } else if (error.request) {
+          console.error('요청 에러 (응답 없음):', error.request);
+        } else {
+          console.error('설정 에러:', error.message);
+        }
+        
         Alert.alert(
             language === 'ko' ? '오류' : 'Error',
             language === 'ko' ? '새 예진 채널 생성에 실패했습니다.' : 'Failed to create new pre-examination channel.'
@@ -501,32 +653,22 @@ const ChooseClinicScreen = () => {
   const handlePrimaryButtonPress = async () => {
     setIsButtonLoading(true);
     try {
-      if (hasPreChannel) {
-        if (channelUrl) {
-          console.log('기존 채널 또는 fallback 채널로 이동 시도:', channelUrl, 'Payment Due:', paymentDueTime);
-          navigation.navigate(Routes.GroupChannel, {
-            channelUrl: channelUrl,
-            paymentDueTime: paymentDueTime,
-          });
+      if (hasPreChannel && channelUrl) {
+        // 흰색 버튼인 경우 - userChannelUrl로 이동
+        if (isFullConsultation) {
+          console.log('상담 채널로 이동:', channelUrl);
         } else {
-          console.error('hasPreChannel is true, but channelUrl is null. Cannot navigate.');
-          Alert.alert(
-            language === 'ko' ? '오류' : 'Error',
-            language === 'ko' ? '채널 정보를 가져오는 데 실패했습니다. 잠시 후 다시 시도해주세요.' : 'Failed to get channel information. Please try again shortly.'
-          );
+          console.log('사전 상담 채널로 이동:', channelUrl);
         }
-        return;
-      }
-
-      if (preExamRecordInfo.isFollowUpAvailable) {
-        console.log('Follow-up available, no active pre-channel. Showing modal. preExamRecordInfo:', preExamRecordInfo);
+        
+        navigation.navigate(Routes.GroupChannel, {
+          channelUrl: channelUrl,
+        });
+      } else {
+        // 파란 버튼인 경우 - 새 예진 시작
+        console.log('새로운 예진 시작');
         await _startNewPreExamination();
-        setIsButtonLoading(false);
-        return;
       }
-
-      console.log('No active pre-channel, no follow-up modal. Starting new pre-examination. preExamRecordInfo:', preExamRecordInfo);
-      await _startNewPreExamination();
 
     } catch (error) {
       console.error('❌ 채널 이동 또는 생성 실패 (handlePrimaryButtonPress):', error);
@@ -535,9 +677,7 @@ const ChooseClinicScreen = () => {
         language === 'ko' ? '진행에 실패했습니다.' : 'Failed to proceed.'
       );
     } finally {
-      if (!showPreExamRecordModal) {
-         setIsButtonLoading(false);
-      }
+      setIsButtonLoading(false);
     }
   };
 
@@ -626,8 +766,14 @@ const ChooseClinicScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <View style={styles.headerContainer}>
+    <>
+      <StatusBar 
+        barStyle="dark-content" 
+        backgroundColor="white"
+        translucent={false}
+      />
+      <SafeAreaView style={{ flex: 1, backgroundColor: 'white' }}>
+        <View style={styles.headerContainer}>
         <Text style={styles.logoText}>MediKnocks</Text>
         <View style={styles.languageSelectorContainer}>
           <TouchableOpacity
@@ -641,6 +787,16 @@ const ChooseClinicScreen = () => {
       </View>
 
       <View style={styles.container}>
+        {(() => {
+          console.log('=== 렌더링 시점 상태 ===', {
+            isLoading,
+            isMatchingInProgress,
+            hasPreChannel,
+            channelUrl,
+            isFullConsultation
+          });
+          return null;
+        })()}
         {isLoading ? (
           <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
             <ActivityIndicator size="large" color="#01B6CD" />
@@ -697,8 +853,160 @@ const ChooseClinicScreen = () => {
                   const departmentKey = departmentToShow.replace(/ /g, '_');
                   const departmentImage = departmentImages[departmentKey] || require('../../../assets/Active_Idontknow.png');
                   
-                  // Display text with underscores converted to spaces
-                  const displayText = departmentToShow.replace(/_/g, ' ');
+                  // Translate department names based on language
+                  const translateDepartmentName = (name: string, lang: string) => {
+                    const translations: { [key: string]: { [lang: string]: string } } = {
+                      'Allergy and Immunology': {
+                        ko: '알레르기 및\n면역학',
+                        es: 'Alergia e\nInmunología',
+                        jp: 'アレルギー・\n免疫学',
+                        en: 'Allergy and\nImmunology'
+                      },
+                      'Cardiology': {
+                        ko: '심장내과',
+                        es: 'Cardiología',
+                        jp: '循環器内科',
+                        en: 'Cardiology'
+                      },
+                      'Family Medicine': {
+                        ko: '가정의학과',
+                        es: 'Medicina\nFamiliar',
+                        jp: '家庭医学',
+                        en: 'Family\nMedicine'
+                      },
+                      'Endocrinology': {
+                        ko: '내분비내과',
+                        es: 'Endocrinología',
+                        jp: '内分泌科',
+                        en: 'Endocrinology'
+                      },
+                      'Physical Medicine and Rehabilitation': {
+                        ko: '재활의학과',
+                        es: 'Medicina Física\ny Rehabilitación',
+                        jp: 'リハビリテーション\n医学',
+                        en: 'Physical Medicine\nand Rehabilitation'
+                      },
+                      'Obstetrics and Gynecology': {
+                        ko: '산부인과',
+                        es: 'Obstetricia y\nGinecología',
+                        jp: '産婦人科',
+                        en: 'Obstetrics and\nGynecology'
+                      },
+                      'Cardiothoracic Surgery': {
+                        ko: '심장흉부외과',
+                        es: 'Cirugía\nCardiotorácica',
+                        jp: '心臓血管外科',
+                        en: 'Cardiothoracic\nSurgery'
+                      },
+                      'Orthopedic Surgery': {
+                        ko: '정형외과',
+                        es: 'Cirugía\nOrtopédica',
+                        jp: '整形外科',
+                        en: 'Orthopedic\nSurgery'
+                      },
+                      'Emergency Medicine': {
+                        ko: '응급의학과',
+                        es: 'Medicina de\nEmergencia',
+                        jp: '救急医学',
+                        en: 'Emergency\nMedicine'
+                      },
+                      'Infectious Disease': {
+                        ko: '감염내과',
+                        es: 'Enfermedades\nInfecciosas',
+                        jp: '感染症科',
+                        en: 'Infectious\nDisease'
+                      },
+                      'Internal Medicine': {
+                        ko: '내과',
+                        es: 'Medicina\nInterna',
+                        jp: '内科',
+                        en: 'Internal\nMedicine'
+                      },
+                      'General Surgery': {
+                        ko: '일반외과',
+                        es: 'Cirugía\nGeneral',
+                        jp: '一般外科',
+                        en: 'General\nSurgery'
+                      },
+                      'Plastic Surgery': {
+                        ko: '성형외과',
+                        es: 'Cirugía\nPlástica',
+                        jp: '形成外科',
+                        en: 'Plastic\nSurgery'
+                      },
+                      'Otolaryngology ENT': {
+                        ko: '이비인후과',
+                        es: 'Otorrinolaringología',
+                        jp: '耳鼻咽喉科',
+                        en: 'Otolaryngology\nENT'
+                      },
+                      'Dermatology': {
+                        ko: '피부과',
+                        es: 'Dermatología',
+                        jp: '皮膚科',
+                        en: 'Dermatology'
+                      },
+                      'Neurology': {
+                        ko: '신경과',
+                        es: 'Neurología',
+                        jp: '神経内科',
+                        en: 'Neurology'
+                      },
+                      'Psychiatry': {
+                        ko: '정신건강의학과',
+                        es: 'Psiquiatría',
+                        jp: '精神科',
+                        en: 'Psychiatry'
+                      },
+                      'Urology': {
+                        ko: '비뇨기과',
+                        es: 'Urología',
+                        jp: '泌尿器科',
+                        en: 'Urology'
+                      },
+                      'Ophthalmology': {
+                        ko: '안과',
+                        es: 'Oftalmología',
+                        jp: '眼科',
+                        en: 'Ophthalmology'
+                      },
+                      'Pediatrics': {
+                        ko: '소아과',
+                        es: 'Pediatría',
+                        jp: '小児科',
+                        en: 'Pediatrics'
+                      },
+                      'General': {
+                        ko: '일반',
+                        es: 'General',
+                        jp: '一般',
+                        en: 'General'
+                      },
+                      'I dont know': {
+                        ko: '모르겠음',
+                        es: 'No sé',
+                        jp: 'わかりません',
+                        en: "I don't know"
+                      },
+                      'I_dont_know': {
+                        ko: '모르겠음',
+                        es: 'No sé',
+                        jp: 'わかりません',
+                        en: "I don't know"
+                      }
+                    };
+
+                    // Check if translation exists for this department and language
+                    if (translations[name] && translations[name][lang]) {
+                      return translations[name][lang];
+                    }
+
+                    // If no translation found, return the formatted English name
+                    const formatted = name.replace(/_/g, ' ');
+                    return formatted;
+                  };
+
+                  const displayText = translateDepartmentName(departmentToShow, language);
                   
                   return (
                     <>
@@ -707,7 +1015,7 @@ const ChooseClinicScreen = () => {
                         style={styles.departmentIcon}
                         resizeMode="contain"
                       />
-                      <Text style={styles.departmentName}>
+                      <Text style={[styles.departmentName, { textAlign: 'center' }]}>
                         {displayText}
                       </Text>
                     </>
@@ -775,36 +1083,18 @@ const ChooseClinicScreen = () => {
                           </Text>
                           <View style={{ height: normalize(5) }} />
                           <Text style={styles.ExamActionText}>
-                            {isAwaitingPrePayment
+                            {isFullConsultation
                               ? (
-                                  isFullConsultation
-                                    ? (
-                                        language === 'ko' ? '상담 결제 대기 중' :
-                                        language === 'es' ? 'Pago de consulta pendiente' :
-                                        language === 'jp' ? '相談の支払い待ち' :
-                                        'Awaiting consultation payment'
-                                      )
-                                    : (
-                                        language === 'ko' ? '사전 상담 결제 대기 중' :
-                                        language === 'es' ? 'Pago de Pre-examen pendiente' :
-                                        language === 'jp' ? '事前診察の支払い待ち' :
-                                        'Awaiting Pre-examination payment'
-                                      )
+                                  language === 'ko' ? '상담 진행 중' :
+                                  language === 'es' ? 'Consulta en progreso' :
+                                  language === 'jp' ? '相談進行中' :
+                                  'Consultation in progress'
                                 )
                               : (
-                                  isFullConsultation
-                                    ? (
-                                        language === 'ko' ? '상담 진행 중' :
-                                        language === 'es' ? 'Consulta en progreso' :
-                                        language === 'jp' ? '相談進行中' :
-                                        'Consultation in progress'
-                                      )
-                                    : (
-                                        language === 'ko' ? '사전 상담 진행 중' :
-                                        language === 'es' ? 'Pre-examen en progreso' :
-                                        language === 'jp' ? '事前診察進行中' :
-                                        'Pre-examination in progress'
-                                      )
+                                  language === 'ko' ? '사전 상담 진행 중' :
+                                  language === 'es' ? 'Pre-examen en progreso' :
+                                  language === 'jp' ? '事前診察進行中' :
+                                  'Pre-examination in progress'
                                 )
                             }
                           </Text>
@@ -944,7 +1234,7 @@ const ChooseClinicScreen = () => {
 
       {/* Language Selection Modal - Using Modal component to appear above everything */}
       <Modal
-        animationType="slide"
+        animationType="none"
         transparent={true}
         visible={isLanguageModalVisible}
         onRequestClose={() => setIsLanguageModalVisible(false)}
@@ -955,7 +1245,19 @@ const ChooseClinicScreen = () => {
             activeOpacity={1}
             onPress={() => setIsLanguageModalVisible(false)}
           />
-          <View style={styles.bottomSheetModal}>
+          <Animated.View 
+            style={[
+              styles.bottomSheetModal,
+              {
+                transform: [{
+                  translateY: languageSlideAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [400, 0],
+                  }),
+                }],
+              },
+            ]}
+          >
             <Text style={styles.languageModalTitle}>
               {language === 'ko' ? '언어 선택' :
                language === 'es' ? 'Seleccionar idioma' :
@@ -990,17 +1292,31 @@ const ChooseClinicScreen = () => {
                 )}
               </TouchableOpacity>
             ))}
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </SafeAreaView>
+    <FloatingChatButton
+      visible={(currentConsultationStatus === 'MAIN_CONSULTATION_IN_PROGRESS' && mainConsultationChannelUrl !== null) ||
+               currentConsultationStatus === 'MAIN_CONSULTATION_WAIT'}
+      status={currentConsultationStatus}
+      medicalDepartment={matchingInfo.department}
+      onPress={() => {
+        if (mainConsultationChannelUrl) {
+          navigation.navigate(Routes.GroupChannel, {
+            channelUrl: mainConsultationChannelUrl,
+          });
+        }
+      }}
+    />
+    </>
   );
 };
 
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F1F9FC',
+    backgroundColor: 'white',
   },
   headerContainer: {
     height: normalizeHeight(84),
@@ -1010,11 +1326,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     paddingHorizontal: normalize(20),
     zIndex: 1,
-    shadowColor: '#2E7C9A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 6,
+    borderTopWidth: 0,
+    borderTopColor: 'transparent',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#2E7C9A',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.08,
+        shadowRadius: 3,
+      },
+      android: {
+        elevation: 2,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f0f0f0',
+      },
+    }),
   },
   logoText: {
     color: '#01B6CD',
@@ -1036,10 +1362,11 @@ const styles = StyleSheet.create({
   },
   languageText: {
     fontSize: normalizeFont(16),
-    lineHeight: normalizeHeight(18),
+    lineHeight: normalizeHeight(22),
     color: 'black',
     fontFamily: 'Figtree-Regular',
-    marginLeft: normalize(5)
+    marginLeft: normalize(5),
+    paddingVertical: normalize(2)
   },
   dropdownContent: {
     position: 'absolute',
@@ -1074,6 +1401,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: normalize(20),
     paddingTop: normalizeHeight(30),
+    backgroundColor: '#F1F9FC',
   },
   greetingContainer: {
     flexDirection: 'row',
@@ -1283,8 +1611,11 @@ const styles = StyleSheet.create({
     borderColor: '#01B6CD',
     borderRadius: normalize(20),
     padding: normalize(20),
+    paddingHorizontal: normalize(30),
     alignItems: 'center',
     marginBottom: normalizeHeight(10),
+    minWidth: normalize(200),
+    maxWidth: normalize(250),
   },
   departmentIcon: {
     width: normalize(80),
@@ -1296,6 +1627,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-Bold',
     color: '#01B6CD',
     marginBottom: 0,
+    lineHeight: normalizeFont(22),
   },
   matchingTitle: {
     fontSize: normalizeFont(32),
@@ -1303,6 +1635,7 @@ const styles = StyleSheet.create({
     color: '#2E7C9A',
     marginBottom: normalizeHeight(10),
     textAlign: 'center',
+    lineHeight: normalizeFont(38),
   },
   matchingSubtitle: {
     fontSize: normalizeFont(16),
@@ -1310,6 +1643,7 @@ const styles = StyleSheet.create({
     color: '#6B7677',
     marginBottom: normalizeHeight(100),
     textAlign: 'center',
+    lineHeight: normalizeFont(22),
   },
   loadingIcon: {
     width: normalize(100),
@@ -1349,6 +1683,7 @@ const styles = StyleSheet.create({
     color: '#2F3637',
     marginBottom: normalizeHeight(20),
     textAlign: 'left',
+    lineHeight: normalizeFont(30),
   },
   languageModalOption: {
     flexDirection: 'row',
@@ -1361,7 +1696,7 @@ const styles = StyleSheet.create({
   },
   languageModalOptionText: {
     fontSize: normalizeFont(18),
-    lineHeight: normalizeFont(22),
+    lineHeight: normalizeFont(26),
     fontFamily: 'Figtree-Regular',
     color: '#839699',
     flex: 1,

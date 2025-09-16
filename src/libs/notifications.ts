@@ -10,6 +10,29 @@ import {rootContextRef} from '../contexts/RootContext';
 import {runWithRetry} from './utils';
 import {ConnectionState} from '@sendbird/chat';
 
+// 모든 알림 수신 시 글로벌 로깅
+messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
+  console.log('========================================');
+  console.log('🔔🔔🔔 알림 수신됨 (Foreground) 🔔🔔🔔');
+  console.log('Platform:', Platform.OS);
+  console.log('From:', message.from);
+  console.log('Message ID:', message.messageId);
+  console.log('Data:', JSON.stringify(message.data, null, 2));
+  console.log('Notification:', JSON.stringify(message.notification, null, 2));
+  console.log('========================================');
+});
+
+messaging().setBackgroundMessageHandler(async (message: FirebaseMessagingTypes.RemoteMessage) => {
+  console.log('========================================');
+  console.log('🔔🔔🔔 알림 수신됨 (Background/Quit) 🔔🔔🔔');
+  console.log('Platform:', Platform.OS);
+  console.log('From:', message.from);
+  console.log('Message ID:', message.messageId);
+  console.log('Data:', JSON.stringify(message.data, null, 2));
+  console.log('Notification:', JSON.stringify(message.notification, null, 2));
+  console.log('========================================');
+});
+
 type Unsubscribe = () => void;
 type NotificationHandler = (payload: SendbirdDataPayload) => void;
 type NotificationHandlers = {
@@ -59,21 +82,39 @@ class NotificationOpenHandler {
     if (Platform.OS === 'ios') {
       // FCM 메시지 핸들러
       const messageUnsubscribe = messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
-        console.log('Foreground FCM message received:', message);
+        console.log('========================================');
+        console.log('📱 iOS Foreground - Sendbird Notification Received');
+        console.log('From:', message.from);
+        console.log('Message ID:', message.messageId);
+        console.log('Data:', JSON.stringify(message.data, null, 2));
+        console.log('========================================');
       
         if (isSendbirdNotification(message.data)) {
           const sendbird = parseSendbirdNotification(message.data);
+          
+          console.log('========================================');
+          console.log('✅ Sendbird Notification Parsed:');
+          console.log('Channel URL:', sendbird.channel.channel_url);
+          console.log('Channel Name:', sendbird.channel.name);
+          console.log('Sender Name:', sendbird.sender?.name);
+          console.log('Message:', sendbird.message);
+          console.log('Message ID:', sendbird.message_id);
+          console.log('Created At:', new Date(sendbird.created_at).toLocaleString());
+          console.log('========================================');
+          
           const currentRoute = navigationRef.getCurrentRoute();
           
           // 현재 화면이 GroupChannel이고 같은 채널을 보고 있는 경우 알림 표시하지 않음
           if (currentRoute?.name === Routes.GroupChannel) {
             const params = currentRoute.params as { channelUrl: string };
             if (params.channelUrl === sendbird.channel.channel_url) {
+              console.log('⏭️ Notification skipped - User is already in this channel');
               return;
             }
           }
           
           // 다른 화면이거나 다른 채널을 보고 있을 때는 알림 표시
+          console.log('🔔 Displaying notification to user...');
           await PushNotificationIOS.addNotificationRequest({
             id: String(sendbird.message_id),
             title: sendbird.sender?.name || 'New Message',
@@ -137,17 +178,52 @@ class NotificationOpenHandler {
       });
 
       messaging().setBackgroundMessageHandler(async (message: FirebaseMessagingTypes.RemoteMessage) => {
+        console.log('========================================');
+        console.log('📱 Android Background - Sendbird Notification Received');
+        console.log('From:', message.from);
+        console.log('Message ID:', message.messageId);
+        console.log('Data:', JSON.stringify(message.data, null, 2));
+        console.log('========================================');
+        
         if (isSendbirdNotification(message.data)) {
           const sendbird = parseSendbirdNotification(message.data);
+          
+          console.log('========================================');
+          console.log('✅ Sendbird Notification Parsed (Background):');
+          console.log('Channel URL:', sendbird.channel.channel_url);
+          console.log('Channel Name:', sendbird.channel.name);
+          console.log('Sender Name:', sendbird.sender?.name);
+          console.log('Message:', sendbird.message);
+          console.log('Message ID:', sendbird.message_id);
+          console.log('Created At:', new Date(sendbird.created_at).toLocaleString());
+          console.log('========================================');
+          
           await this.displayNotification(sendbird, message.data);
         }
       });
 
       // Add foreground message handler
       messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
-        console.log('Message handled in the background/quit state!', message);
+        console.log('========================================');
+        console.log('📱 Android Foreground - Sendbird Notification Received');
+        console.log('From:', message.from);
+        console.log('Message ID:', message.messageId);
+        console.log('Data:', JSON.stringify(message.data, null, 2));
+        console.log('========================================');
+        
         if (isSendbirdNotification(message.data)) {
           const sendbird = parseSendbirdNotification(message.data);
+          
+          console.log('========================================');
+          console.log('✅ Sendbird Notification Parsed (Foreground):');
+          console.log('Channel URL:', sendbird.channel.channel_url);
+          console.log('Channel Name:', sendbird.channel.name);
+          console.log('Sender Name:', sendbird.sender?.name);
+          console.log('Message:', sendbird.message);
+          console.log('Message ID:', sendbird.message_id);
+          console.log('Created At:', new Date(sendbird.created_at).toLocaleString());
+          console.log('========================================');
+          
           await this.displayNotification(sendbird, message.data);
         }
       });
@@ -194,18 +270,36 @@ export const notificationHandler = new NotificationOpenHandler({
    * Handle the case where the notification popup is tapped while in the "quit state"
    * */
   onAppOpened: async payload => {
+    console.log('========================================');
+    console.log('🚀 Notification Tapped - App Opened from Quit State');
+    console.log('Channel URL:', payload.channel.channel_url);
+    console.log('Channel Name:', payload.channel.name);
+    console.log('Message:', payload.message);
+    console.log('========================================');
     navigateToChannel(payload);
   },
   /**
    * Handle the case where the notification popup is tapped while in the "foreground"
    * */
   onForeground: async payload => {
+    console.log('========================================');
+    console.log('👆 Notification Tapped - App in Foreground');
+    console.log('Channel URL:', payload.channel.channel_url);
+    console.log('Channel Name:', payload.channel.name);
+    console.log('Message:', payload.message);
+    console.log('========================================');
     navigateToChannel(payload);
   },
   /**
    * Handle the case where the notification popup is tapped while in the "background"
    * */
   onBackground: async payload => {
+    console.log('========================================');
+    console.log('📲 Notification Tapped - App in Background');
+    console.log('Channel URL:', payload.channel.channel_url);
+    console.log('Channel Name:', payload.channel.name);
+    console.log('Message:', payload.message);
+    console.log('========================================');
     navigateToChannel(payload);
   },
 });

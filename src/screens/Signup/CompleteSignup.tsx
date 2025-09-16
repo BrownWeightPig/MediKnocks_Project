@@ -1,4 +1,4 @@
-// 회원가입 완료 화면 - 회원가입 성공 시 환영 메시지와 함께 앱 시작 버튼을 표시하는 컴포넌트
+// 회원가입 완료 화면
 import React, { useEffect, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Image, Dimensions,
@@ -10,7 +10,6 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { normalize, normalizeFont, normalizeHeight } from '../Main/Clinic/ChooseClinicScreen';
 import { CommonActions } from '@react-navigation/native';
 
-// 회원가입 완료 및 환영 화면
 const CompleteSignup: React.FC = () => {
   const { navigation } = useAppNavigation();
   const { language } = useLanguage();
@@ -46,15 +45,13 @@ const CompleteSignup: React.FC = () => {
 
   const currentTexts = texts[language];
 
-  // 그룹 요소용 애니메이션 값
+  // 애니메이션 값
   const groupTranslateY = useRef(new Animated.Value(50)).current;
   const groupOpacity = useRef(new Animated.Value(0)).current;
-
-  // 버튼용 애니메이션 값
   const buttonTranslateY = useRef(new Animated.Value(50)).current;
   const buttonOpacity = useRef(new Animated.Value(0)).current;
 
-  // 환영 화면 애니메이션 실행 함수
+  // 애니메이션 실행
   const animate = () => {
     const duration = 1000;
     const delay = 100;
@@ -100,7 +97,7 @@ const CompleteSignup: React.FC = () => {
     };
   }, []);
 
-  // 회원가입 완료 효과음 재생 처리
+  // 효과음 재생
   const soundRef = useRef<Sound | null>(null);
   const playSound = () => {
     Sound.setCategory('Playback');
@@ -116,7 +113,7 @@ const CompleteSignup: React.FC = () => {
     });
   };
 
-  // 로그인 화면으로 이동 처리 - 네비게이션 스택 초기화
+  // 로그인 화면으로 이동
   const handleLoginPress = () => {
     soundRef.current?.stop(() => {
       soundRef.current?.release();
@@ -150,7 +147,6 @@ const CompleteSignup: React.FC = () => {
         <Text style={styles.tagline}>{currentTexts.tagline}</Text>
       </Animated.View>
 
-      {/* Button with separate animation */}
       <Animated.View style={{
         transform: [{ translateY: buttonTranslateY }],
         opacity: buttonOpacity,

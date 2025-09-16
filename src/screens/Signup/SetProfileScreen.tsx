@@ -39,8 +39,8 @@ function normalize(size: number) {
 }
 
 type Props = {
-  navigation: ReturnType<typeof useAppNavigation>;
-  route: {
+  navigation?: ReturnType<typeof useAppNavigation>;
+  route?: {
     params: {
       isSocialLogin?: boolean;
       from?: string;
@@ -757,7 +757,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: normalize(50),
-    marginTop: normalize(80),
+    marginTop: normalize(50),
     alignSelf: 'center',
   },
   continueButtonText: {

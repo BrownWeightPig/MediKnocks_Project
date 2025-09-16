@@ -9,7 +9,7 @@
 #import <React/RCTLinkingManager.h> // Deep linking을 사용하는 경우 필요
 #import <UIKit/UIKit.h> // 필수: UIApplication 선언
 #import <React/RCTUtils.h> // 필요 시 추가: RCTSharedApplication 선언
-#import <RNGoogleSignin/RNGoogleSignin.h>
+#import "RNGoogleSignin.h"
 
 @implementation AppDelegate
 
@@ -37,6 +37,14 @@
        willPresentNotification:(UNNotification *)notification 
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions options))completionHandler {
            
+  // 알림 수신 로그
+  NSLog(@"========================================");
+  NSLog(@"🔔🔔🔔 iOS 알림 수신됨 (Native) 🔔🔔🔔");
+  NSLog(@"Title: %@", notification.request.content.title);
+  NSLog(@"Body: %@", notification.request.content.body);
+  NSLog(@"UserInfo: %@", notification.request.content.userInfo);
+  NSLog(@"========================================");
+  
   // 알림 데이터 가져오기
   NSDictionary *userInfo = notification.request.content.userInfo;
   
@@ -89,6 +97,18 @@ didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken {
   [RNCPushNotificationIOS didRegisterForRemoteNotificationsWithDeviceToken:deviceToken];
 }
 
+// 백그라운드 알림 수신
+- (void)application:(UIApplication *)application 
+didReceiveRemoteNotification:(NSDictionary *)userInfo
+fetchCompletionHandler:(void (^)(UIBackgroundFetchResult))completionHandler {
+  NSLog(@"========================================");
+  NSLog(@"🔔🔔🔔 iOS 알림 수신됨 (Background) 🔔🔔🔔");
+  NSLog(@"UserInfo: %@", userInfo);
+  NSLog(@"========================================");
+  
+  [RNCPushNotificationIOS didReceiveRemoteNotification:userInfo fetchCompletionHandler:completionHandler];
+}
+
 // 원격 알림 등록 실패 시
 - (void)application:(UIApplication *)application 
 didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
@@ -99,7 +119,8 @@ didFailToRegisterForRemoteNotificationsWithError:(NSError *)error {
 - (BOOL)application:(UIApplication *)application
             openURL:(NSURL *)url
             options:(NSDictionary<UIApplicationOpenURLOptionsKey,id> *)options {
-  return [RNGoogleSignin application:application openURL:url options:options];
+  // 딥링킹만 처리 (Google Sign-In은 자동으로 처리됨)
+  return [RCTLinkingManager application:application openURL:url options:options];
 }
 
 @end

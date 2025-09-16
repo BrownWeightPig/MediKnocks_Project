@@ -1,4 +1,6 @@
-import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useContext, useMemo, useCallback, useRef } from 'react';
+import FloatingChatButton from '../../../components/FloatingChatButton';
+import WebSocketManager from '../../../services/WebSocketManager';
 import {
   ActivityIndicator,
   FlatList,
@@ -13,6 +15,8 @@ import {
   Linking,
   Dimensions,
   PixelRatio,
+  StatusBar,
+  Platform,
 } from 'react-native';
 import axios from 'axios';
 import dayjs from 'dayjs';
@@ -52,10 +56,19 @@ interface PreEndListItem {
   pre_start_date: string;
 }
 interface EndListItem {
-  channelUrl: string;
-  userEmail: string;
-  drEmail: string;
-  chatEndTime: string;
+  dr_channelUrl: string;  // 서버에서 dr_channelUrl로 보냄
+  user_id: string;
+  dr_id: string;
+  dr_end_date: string;
+  dr_start_date: string;
+  medical_history_id: string;
+  prescription?: any[];
+  userDisease?: string;
+  selectMedicalDep?: string[];
+  iconImage?: string;
+  chatPopupStatus?: boolean;
+  chat_data?: any[];
+  _id: string;
 }
 
 interface TranslatedMessageState {
@@ -185,9 +198,16 @@ const GroupChannelListScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('preExamination');
   const [preEndChannelUrls, setPreEndChannelUrls] = useState<Set<string>>(new Set());
   const [endChannelUrls, setEndChannelUrls] = useState<Set<string>>(new Set());
+  const [endListData, setEndListData] = useState<Record<string, EndListItem>>({});
   const { userInfo } = useContext(UserContext)!;
 
   const [translatedLastMessages, setTranslatedLastMessages] = useState<Record<string, TranslatedMessageState>>({});
+  const [mainConsultationChannelUrl, setMainConsultationChannelUrl] = useState<string | null>(null);
+  const [currentConsultationStatus, setCurrentConsultationStatus] = useState<string>('IDLE');
+  const [preExaminationChannelUrl, setPreExaminationChannelUrl] = useState<string | null>(null);
+  const messageHandlerRef = useRef<((message: any) => void) | null>(null);
+  const [consultationChannel, setConsultationChannel] = useState<GroupChannel | null>(null);
+  const [userSelectMedicalDep, setUserSelectMedicalDep] = useState<string[]>([]);
 
   const texts = useMemo(() => ({
      en: {
@@ -280,12 +300,54 @@ const GroupChannelListScreen: React.FC = () => {
     let preUrls = new Set<string>();
     let endUrls = new Set<string>();
     try {
+      console.log('Fetching PreEndList with email:', emailToFetch);
       const preEndPromise = axios.post(`http://${APP_IP}:${APP_PORT}/UserReturnHistory/PreEndList`, { userEmail: emailToFetch })
-        .then(response => { preUrls = new Set(response.data.map((item: PreEndListItem) => item.pre_channelUrl).filter(Boolean)); })
-        .catch(error => { if (!(error.response && error.response.status === 404)) console.error('Error fetching PreEndList:', error); });
+        .then(response => {
+          console.log('PreEndList response:', response.data);
+          preUrls = new Set(response.data.map((item: PreEndListItem) => item.pre_channelUrl).filter(Boolean));
+        })
+        .catch(error => {
+          console.error('❌ Error fetching PreEndList:', error);
+          console.error('PreEndList error response:', error.response?.data);
+          console.error('PreEndList error status:', error.response?.status);
+          console.error('PreEndList request data:', { userEmail: emailToFetch });
+        });
+
+      console.log('Fetching EndList with email:', emailToFetch);
       const endPromise = axios.post(`http://${APP_IP}:${APP_PORT}/UserReturnHistory/EndList`, { userEmail: emailToFetch })
-        .then(response => { endUrls = new Set(response.data.map((item: EndListItem) => item.channelUrl).filter(Boolean)); })
-        .catch(error => { if (!(error.response && error.response.status === 404)) console.error('Error fetching EndList:', error); });
+        .then(response => {
+          console.log('EndList response:', response.data);
+          console.log('EndList response length:', response.data.length);
+          // Check if dr_channelUrl field exists, if not, log the first item to debug
+          if (response.data.length > 0) {
+            console.log('EndList first item structure:', response.data[0]);
+          }
+          // Use dr_channelUrl instead of channelUrl
+          endUrls = new Set(response.data.map((item: EndListItem) => item.dr_channelUrl).filter(Boolean));
+
+          // Store full EndList data
+          const endDataMap: Record<string, EndListItem> = {};
+          response.data.forEach((item: EndListItem) => {
+            if (item.dr_channelUrl) {
+              endDataMap[item.dr_channelUrl] = item;
+              console.log(`Storing EndList data for channel ${item.dr_channelUrl}:`, {
+                userDisease: item.userDisease,
+                prescription: item.prescription,
+                prescriptionLength: item.prescription?.length
+              });
+            }
+          });
+          setEndListData(endDataMap);
+
+          console.log('EndList extracted channel URLs:', Array.from(endUrls));
+        })
+        .catch(error => {
+          console.error('❌ Error fetching EndList:', error);
+          console.error('EndList error response:', error.response?.data);
+          console.error('EndList error status:', error.response?.status);
+          console.error('EndList request data:', { userEmail: emailToFetch });
+          console.error('EndList full error:', error.response);
+        });
       await Promise.all([preEndPromise, endPromise]);
       setPreEndChannelUrls(preUrls);
       setEndChannelUrls(endUrls);
@@ -357,6 +419,19 @@ const GroupChannelListScreen: React.FC = () => {
     }
   }, [sdk.appId, language, translatedLastMessages, currentTexts.translationError, SENDBIRD_API_TOKEN]);
 
+  // Fetch channel from Sendbird when channel URL is available
+  const fetchConsultationChannel = useCallback(async (channelUrl: string) => {
+    if (!sdk || !channelUrl) return;
+
+    try {
+      const channel = await sdk.groupChannel.getChannel(channelUrl);
+      setConsultationChannel(channel);
+      console.log('Fetched consultation channel:', channel.url, 'Members:', channel.members.length);
+    } catch (error) {
+      console.error('Error fetching consultation channel:', error);
+      setConsultationChannel(null);
+    }
+  }, [sdk]);
 
   useEffect(() => {
     if (!sdk.currentUser?.userId) {
@@ -423,7 +498,163 @@ const GroupChannelListScreen: React.FC = () => {
   }, [sdk, fetchChannelData]);
 
 
-  useFocusEffect(useCallback(() => { fetchHistoryLists(); }, [fetchHistoryLists]));
+    // Handle WebSocket messages
+  const handleWebSocketMessage = useCallback((message: any) => {
+    console.log('GroupChannelListScreen - WebSocket message received:', JSON.stringify(message));
+    if (!message) {
+      console.log('GroupChannelListScreen - Empty message received');
+      return;
+    }
+
+    // Handle different message types
+    if (message.type === 'CONNECTION_SUCCESS') {
+      console.log('GroupChannelListScreen - Connection success, waiting for STATUS_UPDATE');
+    } else if (message.type === 'WELCOME') {
+      console.log('GroupChannelListScreen - Welcome message received');
+    } else if (message.type === 'STATUS_UPDATE' && message.success) {
+      const data = message.data;
+      console.log('GroupChannelListScreen - WebSocket STATUS_UPDATE data:', data);
+
+      // Use the status field directly from server
+      let status = data.status || 'IDLE';
+
+      // Fallback to flag-based detection if status field is not present
+      if (!data.status) {
+        if (data.userPreStatus || data.isPre === true || data.isOpenPreChannel === true) {
+          status = 'PRE_EXAMINATION_IN_PROGRESS';
+        } else if (data.userWaitStatus || data.isWaitingDoctor === true) {
+          status = 'WAITING_FOR_DOCTOR';
+        } else if (data.userStatus || data.consultationStatus === true) {
+          status = 'MAIN_CONSULTATION_IN_PROGRESS';
+        }
+      }
+
+      console.log('Consultation status from WebSocket:', status);
+      console.log('Full WebSocket data:', data);
+      setCurrentConsultationStatus(status);
+
+      // Store userSelectMedicalDep if available
+      if (data.userSelectMedicalDep && Array.isArray(data.userSelectMedicalDep)) {
+        console.log('Setting userSelectMedicalDep:', data.userSelectMedicalDep);
+        setUserSelectMedicalDep(data.userSelectMedicalDep);
+      }
+
+      // Update channel URLs based on status
+      if (status === 'MAIN_CONSULTATION_IN_PROGRESS') {
+        const channelUrl = data.mainConsultationChannelUrl || data.channelUrl || data.userChannelUrl || null;
+        console.log('Main consultation - status:', status, 'channelUrl:', channelUrl);
+        if (channelUrl && typeof channelUrl === 'string' && channelUrl.trim()) {
+          const trimmedUrl = channelUrl.trim();
+          setMainConsultationChannelUrl(trimmedUrl);
+          console.log('Set mainConsultationChannelUrl to:', trimmedUrl);
+          // Fetch channel from Sendbird
+          fetchConsultationChannel(trimmedUrl);
+        } else {
+          setMainConsultationChannelUrl(null);
+          setConsultationChannel(null);
+          console.log('Set mainConsultationChannelUrl to null');
+        }
+        setPreExaminationChannelUrl(null);
+      } else if (status === 'PRE_EXAMINATION_IN_PROGRESS') {
+        const channelUrl = data.channelUrl || data.userChannelUrl || null;
+        console.log('Pre-examination - status:', status, 'channelUrl:', channelUrl);
+        if (channelUrl && typeof channelUrl === 'string' && channelUrl.trim()) {
+          const trimmedUrl = channelUrl.trim();
+          setPreExaminationChannelUrl(trimmedUrl);
+          console.log('Set preExaminationChannelUrl to:', trimmedUrl);
+          // Fetch channel from Sendbird
+          fetchConsultationChannel(trimmedUrl);
+        } else {
+          setPreExaminationChannelUrl(null);
+          setConsultationChannel(null);
+          console.log('Set preExaminationChannelUrl to null');
+        }
+        setMainConsultationChannelUrl(null);
+      } else {
+        console.log('Neither status - clearing both URLs');
+        setMainConsultationChannelUrl(null);
+        setPreExaminationChannelUrl(null);
+        setConsultationChannel(null);
+      }
+    }
+  }, [fetchConsultationChannel]);
+
+  // Debug current state
+  useEffect(() => {
+    console.log('Current state - activeTab:', activeTab, 'status:', currentConsultationStatus, 'mainUrl:', mainConsultationChannelUrl, 'preUrl:', preExaminationChannelUrl);
+  }, [activeTab, currentConsultationStatus, mainConsultationChannelUrl, preExaminationChannelUrl]);
+
+  // Store the handler in a ref to prevent recreating it
+  useEffect(() => {
+    messageHandlerRef.current = handleWebSocketMessage;
+  }, [handleWebSocketMessage]);
+
+  // Set up WebSocket connection when component mounts
+  useEffect(() => {
+    if (userInfo?.email) {
+      console.log('Setting up WebSocket for GroupChannelListScreen with email:', userInfo.email);
+
+      // Create a stable handler that uses the ref
+      const stableHandler = (message: any) => {
+        console.log('GroupChannelListScreen - stableHandler invoked with message:', message);
+        if (messageHandlerRef.current) {
+          messageHandlerRef.current(message);
+        }
+      };
+
+      // Connect WebSocket (this will reuse existing connection if already connected)
+      WebSocketManager.connect(userInfo.email);
+
+      // Add the stable handler
+      WebSocketManager.addMessageHandler(stableHandler);
+      console.log('WebSocket message handler added for GroupChannelListScreen');
+
+      // Request initial status after a short delay to ensure connection is established
+      setTimeout(() => {
+        console.log('Requesting initial status from GroupChannelListScreen');
+        WebSocketManager.send({
+          type: 'GET_STATUS',
+          userEmail: userInfo.email
+        });
+      }, 500);
+
+      return () => {
+        console.log('Removing WebSocket message handler from GroupChannelListScreen');
+        WebSocketManager.removeMessageHandler(stableHandler);
+      };
+    }
+  }, [userInfo?.email]); // Only depend on email, not the handler
+
+  useFocusEffect(useCallback(() => {
+    fetchHistoryLists();
+
+    // Request status update when screen gains focus
+    console.log('GroupChannelListScreen gained focus - requesting status update');
+    if (userInfo?.email) {
+      // Check if WebSocket is connected first
+      if (!WebSocketManager.isConnected()) {
+        console.log('WebSocket not connected, reconnecting...');
+        WebSocketManager.connect(userInfo.email);
+        // Wait longer for connection to establish
+        setTimeout(() => {
+          console.log('Sending GET_STATUS request after reconnect with email:', userInfo.email);
+          WebSocketManager.send({
+            type: 'GET_STATUS',
+            userEmail: userInfo.email
+          });
+        }, 1500);
+      } else {
+        // WebSocket is already connected, send immediately
+        setTimeout(() => {
+          console.log('Sending GET_STATUS request with email:', userInfo.email);
+          WebSocketManager.send({
+            type: 'GET_STATUS',
+            userEmail: userInfo.email
+          });
+        }, 100);
+      }
+    }
+  }, [fetchHistoryLists, userInfo?.email]));
 
   // Filter channels based on active tab and sort by most recent message
   const displayedChannels = useMemo(() => {
@@ -448,8 +679,8 @@ const GroupChannelListScreen: React.FC = () => {
   // Render individual channel item with user info, message preview, and download button
   const renderItem = useCallback(({ item }: { item: GroupChannel }) => {
     const onPressChannel = () => navigation.navigate(Routes.GroupChannel, { channelUrl: item.url });
-    const currentUser = sdk.currentUser ?? {};
-    const otherMembers = item.members.filter((member) => member.userId !== currentUser.userId);
+    const currentUser = sdk.currentUser;
+    const otherMembers = item.members.filter((member) => member.userId !== currentUser?.userId);
     const profileUrlSource = otherMembers[0]?.profileUrl ? { uri: otherMembers[0].profileUrl } : require('../../../assets/default_profile.png');
     const otherMemberNickname = otherMembers[0]?.nickname || "Unknown";
     const channelInfo = channelData?.[item.url];
@@ -459,7 +690,9 @@ const GroupChannelListScreen: React.FC = () => {
     const translatedInfo = translatedLastMessages[item.url];
 
     if (activeTab === 'mainConsultation') {
-      const diseaseName = channelInfo?.userDisease?.trim() || currentTexts.diagnosticNameUnknown;
+      // Check endListData first, then channelInfo
+      const endData = endListData[item.url];
+      const diseaseName = endData?.userDisease?.trim() || channelInfo?.userDisease?.trim() || currentTexts.diagnosticNameUnknown;
       displayMessage = `${currentTexts.diagnosticNameLabel} ${diseaseName}`;
     } else {
         if (lastMsg) {
@@ -491,42 +724,105 @@ const GroupChannelListScreen: React.FC = () => {
     const unreadCountValue = item.unreadMessageCount;
     const unreadMessageCount = (typeof unreadCountValue === 'number' && unreadCountValue > 0) ? unreadCountValue : null;
 
-    // Handle prescription PDF download
+    // Handle prescription PDF download - using EndList prescription data
     const handleDownload = () => {
-      const prescriptionUrl = channelInfo?.prescription?.trim();
-      if (prescriptionUrl) {
-         let pdfUrl = prescriptionUrl;
-         if (prescriptionUrl.startsWith('/pdfUploads/')) {
-             pdfUrl = `http://${APP_IP}:${APP_PORT}${prescriptionUrl}`;
-         }
-         setPdfUri(pdfUrl); setShowPdf(true);
-      } else { Alert.alert(currentTexts.noPrescriptionTitle, currentTexts.noPrescriptionMessage); }
+      // Get prescription from endListData
+      const endData = endListData[item.url];
+
+      // prescription is an array from EndList
+      if (endData?.prescription && Array.isArray(endData.prescription) && endData.prescription.length > 0) {
+        const prescriptionUrl = endData.prescription[0];
+        if (prescriptionUrl && typeof prescriptionUrl === 'string' && prescriptionUrl.trim()) {
+          let pdfUrl = prescriptionUrl.trim();
+          if (pdfUrl.startsWith('/pdfUploads/')) {
+            pdfUrl = `http://${APP_IP}:${APP_PORT}${pdfUrl}`;
+          }
+          setPdfUri(pdfUrl);
+          setShowPdf(true);
+        } else {
+          Alert.alert(currentTexts.noPrescriptionTitle, currentTexts.noPrescriptionMessage);
+        }
+      } else {
+        // Fallback to channelInfo if endListData doesn't have prescription
+        const prescriptionUrl = channelInfo?.prescription?.trim();
+        if (prescriptionUrl) {
+          let pdfUrl = prescriptionUrl;
+          if (prescriptionUrl.startsWith('/pdfUploads/')) {
+            pdfUrl = `http://${APP_IP}:${APP_PORT}${prescriptionUrl}`;
+          }
+          setPdfUri(pdfUrl);
+          setShowPdf(true);
+        } else {
+          Alert.alert(currentTexts.noPrescriptionTitle, currentTexts.noPrescriptionMessage);
+        }
+      }
     };
 
-    return (
-      <View style={styles.channelContainer}>
-        <Pressable onPress={onPressChannel} style={styles.pressableContainer}>
-          <Image source={profileUrlSource} style={styles.profileImage}/>
-          <View style={styles.channelDetails}>
-            <View style={styles.topRow}><Text style={styles.nickname} numberOfLines={1}>{otherMemberNickname}</Text></View>
-            <View style={styles.bottomRow}><Text style={styles.lastMessage} numberOfLines={1}>{displayMessage}</Text></View>
-          </View>
-          <View style={styles.rightSection}>
-            <Text style={styles.messageTime}>{formattedTime}</Text>
-            <View style={styles.statusIconsContainer}>
-              {unreadMessageCount !== null && (<View style={styles.unreadCountContainer}><Text style={styles.unreadCount}>{unreadMessageCount}</Text></View>)}
-              {activeTab === 'mainConsultation' && (<TouchableOpacity onPress={handleDownload} style={styles.downloadButtonTouchable}><Image source={require('../../../assets/Download.png')} style={styles.downloadIcon}/></TouchableOpacity>)}
+    if (activeTab === 'mainConsultation') {
+      // Main consultation layout with buttons - no overall press action
+      return (
+        <View style={styles.channelContainer}>
+          <View style={styles.mainConsultationContainer}>
+            <View style={styles.mainConsultationTopSection}>
+              <Image source={profileUrlSource} style={styles.profileImage}/>
+              <View style={styles.channelDetails}>
+                <View style={styles.topRow}>
+                  <Text style={styles.nickname} numberOfLines={1}>{otherMemberNickname}</Text>
+                  <Text style={styles.messageTime}>{formattedTime}</Text>
+                </View>
+                <View style={styles.bottomRowWithBadge}>
+                  <Text style={styles.lastMessage} numberOfLines={1}>{displayMessage}</Text>
+                  {unreadMessageCount !== null && (
+                    <View style={styles.unreadCountContainer}>
+                      <Text style={styles.unreadCount}>{unreadMessageCount}</Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+            </View>
+            <View style={styles.consultationButtonsContainer}>
+              <TouchableOpacity style={styles.chatHistoryButton} onPress={onPressChannel}>
+                <Image source={require('../../../assets/ChatHistoryIcon.png')} style={styles.chatHistoryIcon} />
+                <Text style={styles.chatHistoryButtonText}>Chat History</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.prescriptionButton} onPress={handleDownload}>
+                <Text style={styles.prescriptionButtonText}>Prescription</Text>
+              </TouchableOpacity>
             </View>
           </View>
-        </Pressable>
-      </View>
-    );
-  }, [activeTab, channelData, currentTexts, navigation, sdk.currentUser?.userId, language, translatedLastMessages, APP_IP, APP_PORT]);
+        </View>
+      );
+    } else {
+      // Pre-examination layout (updated with time at nickname level)
+      return (
+        <View style={styles.channelContainer}>
+          <Pressable onPress={onPressChannel} style={styles.pressableContainer}>
+            <Image source={profileUrlSource} style={styles.profileImage}/>
+            <View style={styles.channelDetails}>
+              <View style={styles.topRow}>
+                <Text style={styles.nickname} numberOfLines={1}>{otherMemberNickname}</Text>
+                <Text style={styles.messageTime}>{formattedTime}</Text>
+              </View>
+              <View style={styles.bottomRowWithBadge}>
+                <Text style={styles.lastMessage} numberOfLines={1}>{displayMessage}</Text>
+                {unreadMessageCount !== null && (
+                  <View style={styles.unreadCountContainer}>
+                    <Text style={styles.unreadCount}>{unreadMessageCount}</Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </Pressable>
+        </View>
+      );
+    }
+  }, [activeTab, channelData, endListData, currentTexts, navigation, sdk.currentUser?.userId, language, translatedLastMessages, APP_IP, APP_PORT]);
 
 
   // Load more channels when scrolling reaches end
   const onLoadMoreChannel = useCallback(async () => {
-    if (collection?.hasMore && !isLoadingSendbird && !isLoadingHistory) {
+    // Only load more if we have channels to display and collection has more
+    if (collection?.hasMore && !isLoadingSendbird && !isLoadingHistory && displayedChannels.length > 0) {
       setIsLoadingSendbird(true);
       try {
         const moreChannels = await collection.loadMore();
@@ -540,7 +836,7 @@ const GroupChannelListScreen: React.FC = () => {
       } catch (error) { console.error("Error loading more Sendbird channels:", error); }
       finally { setIsLoadingSendbird(false); }
     }
-  }, [collection, isLoadingSendbird, isLoadingHistory, channelData, fetchChannelData, translateLastMessage]);
+  }, [collection, isLoadingSendbird, isLoadingHistory, channelData, fetchChannelData, translateLastMessage, displayedChannels.length]);
 
 
   const ListEmptyComponent = useMemo(() => {
@@ -565,8 +861,181 @@ const GroupChannelListScreen: React.FC = () => {
   );
 
   return (
+    <>
     <SafeAreaView style={styles.safeArea}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="white"
+        translucent={false}
+      />
       {renderTabs()}
+      <View style={styles.consultationSection}>
+        {/* Show button for PRE_EXAMINATION_IN_PROGRESS in pre-examination tab */}
+        {activeTab === 'preExamination' && currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS' && preExaminationChannelUrl ? (
+          <View style={styles.consultationButtonWrapper}>
+            <TouchableOpacity
+              style={styles.consultationChannelContainer}
+              onPress={() => {
+                if (preExaminationChannelUrl) {
+                  navigation.navigate(Routes.GroupChannel, {
+                    channelUrl: preExaminationChannelUrl,
+                  });
+                }
+              }}
+            >
+              <View style={styles.consultationPressableContainer}>
+                <Image
+                  source={(() => {
+                    if (consultationChannel) {
+                      const otherMembers = consultationChannel.members.filter(m => m.userId !== sdk.currentUser?.userId);
+                      if (otherMembers[0]?.profileUrl) {
+                        return { uri: otherMembers[0].profileUrl };
+                      }
+                    }
+                    return require('../../../assets/default_profile.png');
+                  })()}
+                  style={styles.consultationProfileImage}
+                />
+                <View style={styles.consultationChannelDetails}>
+                  <View style={styles.consultationTopRow}>
+                    <Text style={styles.consultationNickname} numberOfLines={1}>
+                      {(() => {
+                        if (consultationChannel) {
+                          const otherMembers = consultationChannel.members.filter(m => m.userId !== sdk.currentUser?.userId);
+                          return otherMembers[0]?.nickname || 'Doctor';
+                        }
+                        return 'Doctor';
+                      })()}
+                    </Text>
+                  </View>
+                  <View style={styles.consultationBottomRow}>
+                    <Text style={styles.consultationStatusText}>
+                      {language === 'ko' ? '예진 진행 중' :
+                       language === 'es' ? 'Pre-examen en progreso' :
+                       language === 'jp' ? '事前診察進行中' :
+                       'Pre-examination in progress'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.consultationRightSection}>
+                  <Text style={styles.consultationTime}>
+                    {(() => {
+                      if (consultationChannel?.lastMessage) {
+                        const messageTime = dayjs(consultationChannel.lastMessage.createdAt);
+                        if (messageTime.isValid()) {
+                          return messageTime.isToday() ? messageTime.format('hh:mm A') : messageTime.format('YYYY-MM-DD');
+                        }
+                      } else if (consultationChannel?.createdAt) {
+                        const channelTime = dayjs(consultationChannel.createdAt);
+                        if (channelTime.isValid()) {
+                          return channelTime.isToday() ? channelTime.format('hh:mm A') : channelTime.format('YYYY-MM-DD');
+                        }
+                      }
+                      return '';
+                    })()}
+                  </Text>
+                  <Image
+                    source={require('../../../assets/iconBack.png')}
+                    style={styles.consultationArrowIcon}
+                  />
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
+        ) : activeTab === 'mainConsultation' && currentConsultationStatus === 'MAIN_CONSULTATION_IN_PROGRESS' && mainConsultationChannelUrl ? (
+          /* Show button for MAIN_CONSULTATION_IN_PROGRESS in main consultation tab */
+          <View style={styles.consultationButtonWrapper}>
+            <TouchableOpacity
+              style={styles.consultationChannelContainer}
+              onPress={() => {
+                if (mainConsultationChannelUrl) {
+                  navigation.navigate(Routes.GroupChannel, {
+                    channelUrl: mainConsultationChannelUrl,
+                  });
+                }
+              }}
+            >
+              <View style={styles.consultationPressableContainer}>
+                <Image
+                  source={(() => {
+                    if (consultationChannel) {
+                      const otherMembers = consultationChannel.members.filter(m => m.userId !== sdk.currentUser?.userId);
+                      if (otherMembers[0]?.profileUrl) {
+                        return { uri: otherMembers[0].profileUrl };
+                      }
+                    }
+                    return require('../../../assets/default_profile.png');
+                  })()}
+                  style={styles.consultationProfileImage}
+                />
+                <View style={styles.consultationChannelDetails}>
+                  <View style={styles.consultationTopRow}>
+                    <Text style={styles.consultationNickname} numberOfLines={1}>
+                      {(() => {
+                        if (consultationChannel) {
+                          const otherMembers = consultationChannel.members.filter(m => m.userId !== sdk.currentUser?.userId);
+                          return otherMembers[0]?.nickname || 'Doctor';
+                        }
+                        return 'Doctor';
+                      })()}
+                    </Text>
+                  </View>
+                  <View style={styles.consultationBottomRow}>
+                    <Text style={styles.consultationStatusText}>
+                      {language === 'ko' ? '진료 진행 중' :
+                       language === 'es' ? 'Consulta en progreso' :
+                       language === 'jp' ? '診察進行中' :
+                       'Consultation in progress'}
+                    </Text>
+                  </View>
+                </View>
+                <View style={styles.consultationRightSection}>
+                  <Text style={styles.consultationTime}>
+                    {(() => {
+                      if (consultationChannel?.lastMessage) {
+                        const messageTime = dayjs(consultationChannel.lastMessage.createdAt);
+                        if (messageTime.isValid()) {
+                          return messageTime.isToday() ? messageTime.format('hh:mm A') : messageTime.format('YYYY-MM-DD');
+                        }
+                      } else if (consultationChannel?.createdAt) {
+                        const channelTime = dayjs(consultationChannel.createdAt);
+                        if (channelTime.isValid()) {
+                          return channelTime.isToday() ? channelTime.format('hh:mm A') : channelTime.format('YYYY-MM-DD');
+                        }
+                      }
+                      return '';
+                    })()}
+                  </Text>
+                  <Image
+                    source={require('../../../assets/iconBack.png')}
+                    style={styles.consultationArrowIcon}
+                  />
+                </View>
+              </View>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          /* Show no consultation message */
+          <>
+            <Image
+              source={require('../../../assets/NonChat.png')}
+              style={styles.nonChatIcon}
+              resizeMode="contain"
+            />
+            <Text style={styles.noPreExaminationText}>
+              {activeTab === 'preExamination'
+                ? (language === 'ko' ? '진행 중인 예진이 없습니다' :
+                   language === 'es' ? 'No hay pre-exámenes en progreso' :
+                   language === 'jp' ? '進行中の事前診察はありません' :
+                   'No pre-examinations in progress')
+                : (language === 'ko' ? '진행 중인 진료가 없습니다' :
+                   language === 'es' ? 'No hay consultas principales en progreso' :
+                   language === 'jp' ? '進行中の診察はありません' :
+                   'No main consultations in progress')}
+            </Text>
+          </>
+        )}
+      </View>
       {showInitialLoading && <ActivityIndicator style={StyleSheet.absoluteFill} size="large" color="#01B6CD"/>}
       <FlatList
         data={displayedChannels}
@@ -576,6 +1045,22 @@ const GroupChannelListScreen: React.FC = () => {
         onEndReachedThreshold={0.5}
         contentContainerStyle={displayedChannels.length === 0 ? styles.flatListEmptyContainer : styles.flatListContainer}
         ListEmptyComponent={ListEmptyComponent}
+        ListHeaderComponent={displayedChannels.length > 0 ? (
+          <View style={styles.completedHeader}>
+            <Text style={styles.completedHeaderText}>
+              {activeTab === 'preExamination'
+                ? (language === 'ko' ? '완료된 예진' :
+                   language === 'es' ? 'Pre-examen completado' :
+                   language === 'jp' ? '完了した事前診察' :
+                   'Completed Pre-examination')
+                : (language === 'ko' ? '완료된 진료' :
+                   language === 'es' ? 'Consulta completada' :
+                   language === 'jp' ? '完了した診察' :
+                   'Completed Consultation')}
+            </Text>
+            <View style={styles.completedHeaderLine} />
+          </View>
+        ) : null}
         extraData={{ activeTab, language, translatedLastMessages }}
       />
       {pdfUri && (
@@ -597,12 +1082,36 @@ const GroupChannelListScreen: React.FC = () => {
         </Modal>
       )}
     </SafeAreaView>
+    </>
   );
 };
 
 const styles = StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
-    tabContainer: { flexDirection: 'row', backgroundColor: '#FFFFFF', shadowColor: '#2E7C9A', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 3, elevation: 5, zIndex: 1 },
+    tabContainer: { 
+      flexDirection: 'row', 
+      backgroundColor: '#FFFFFF', 
+      borderTopWidth: 0,
+      borderTopColor: 'transparent',
+      borderLeftWidth: 0,
+      borderRightWidth: 0,
+      ...Platform.select({
+        ios: {
+          borderTopWidth: 0,
+          borderTopColor: 'transparent',
+          shadowColor: '#2E7C9A', 
+          shadowOffset: { width: 0, height: 3 }, 
+          shadowOpacity: 0.08, 
+          shadowRadius: 3,
+        },
+        android: {
+          elevation: 2,
+          borderBottomWidth: 1,
+          borderBottomColor: '#f0f0f0',
+        },
+      }),
+      zIndex: 1 
+    },
     tabButton: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: normalize(15), position: 'relative' },
     tabText: { fontSize: normalize(16), lineHeight: normalize(18), fontFamily: 'Figtree-SemiBold' },
     tabTextActive: { color: '#2E7C9A' },
@@ -615,14 +1124,15 @@ const styles = StyleSheet.create({
     pressableContainer: { flexDirection: 'row', alignItems: 'center', paddingVertical: normalize(10), paddingHorizontal: normalize(16) },
     profileImage: { width: normalize(48), height: normalize(48), borderRadius: normalize(24), marginRight: normalize(12) },
     channelDetails: { flex: 1, justifyContent: 'center', marginRight: normalize(8) },
-    topRow: { flexDirection: 'row', alignItems: 'center', marginBottom: normalize(4) },
+    topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: normalize(4) },
     nickname: { fontSize: normalize(22), fontFamily: 'Figtree-Bold', color: '#2F3637', flexShrink: 1 },
-    bottomRow: { flexDirection: 'row', alignItems: 'center', marginTop: normalize(4) },
-    lastMessage: { fontSize: normalize(15), color: '#5E5E5E', fontFamily: 'Figtree-Regular', lineHeight: normalize(19) },
+    bottomRow: { flexDirection: 'column', alignItems: 'flex-start', marginTop: normalize(4) },
+    bottomRowWithBadge: { flexDirection: 'row', alignItems: 'center', marginTop: normalize(4) },
+    lastMessage: { fontSize: normalize(15), color: '#9CABAD', fontFamily: 'Figtree-Regular', lineHeight: normalize(19), flex: 1 },
     rightSection: { alignItems: 'flex-end', justifyContent: 'space-between', minHeight: normalize(48) },
     messageTime: { fontSize: normalize(12), color: '#9CABAD', fontFamily: 'Figtree-Regular' },
     statusIconsContainer: { flexDirection: 'row', alignItems: 'center', marginTop: normalize(4) },
-    unreadCountContainer: { backgroundColor: '#01B6CD', borderRadius: normalize(10), height: normalize(20), minWidth: normalize(20), paddingHorizontal: normalize(7), justifyContent: 'center', alignItems: 'center', marginRight: normalize(8) },
+    unreadCountContainer: { backgroundColor: '#01B6CD', borderRadius: normalize(10), height: normalize(20), minWidth: normalize(20), paddingHorizontal: normalize(7), justifyContent: 'center', alignItems: 'center', marginLeft: normalize(8) },
     unreadCount: { color: 'white', fontFamily: 'Figtree-Bold', fontSize: normalize(11) },
     downloadButtonTouchable: { padding: normalize(2) },
     downloadIcon: { width: normalize(24), height: normalize(24) },
@@ -631,8 +1141,166 @@ const styles = StyleSheet.create({
     cancelButton: { backgroundColor: '#8A9A9A' },
     downloadButton: { backgroundColor: '#01B6CD' },
     buttonText: { color: '#FFFFFF', fontSize: normalize(16), fontFamily: 'Figtree-Bold' },
-    flatListContainer: { paddingBottom: normalize(20) },
+    flatListContainer: {
+      paddingBottom: normalize(20),
+    },
     flatListEmptyContainer: { flex: 1 },
+    consultationSection: {
+      backgroundColor: '#F1F9FC',
+      minHeight: normalize(110),
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: normalize(16),
+      paddingVertical: normalize(12),
+    },
+    nonChatIcon: {
+      width: normalize(43),
+      height: normalize(43),
+      marginBottom: normalize(8),
+    },
+    noPreExaminationText: {
+      fontSize: normalize(16),
+      fontFamily: 'Figtree-Regular',
+      color: '#9CABAD',
+      lineHeight: normalize(22),
+      textAlign: 'center',
+    },
+    consultationButtonWrapper: {
+      width: '100%',
+    },
+    consultationChannelContainer: {
+      backgroundColor: '#FFFFFF',
+      borderRadius: normalize(8),
+      elevation: 2,
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.1,
+      shadowRadius: 4,
+    },
+    consultationPressableContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: normalize(12),
+      paddingHorizontal: normalize(16),
+    },
+    consultationProfileImage: {
+      width: normalize(48),
+      height: normalize(48),
+      borderRadius: normalize(24),
+      marginRight: normalize(12),
+    },
+    consultationChannelDetails: {
+      flex: 1,
+      justifyContent: 'center',
+      marginRight: normalize(8),
+    },
+    consultationTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: normalize(4),
+    },
+    consultationNickname: {
+      fontSize: normalize(22),
+      fontFamily: 'Figtree-Bold',
+      color: '#2F3637',
+      flexShrink: 1,
+    },
+    consultationBottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: normalize(4),
+    },
+    consultationStatusText: {
+      fontSize: normalize(15),
+      color: '#9CABAD',
+      fontFamily: 'Figtree-Medium',
+      lineHeight: normalize(19),
+    },
+    consultationRightSection: {
+      alignItems: 'flex-end',
+      justifyContent: 'space-between',
+      minHeight: normalize(48),
+    },
+    consultationTime: {
+      fontSize: normalize(12),
+      color: '#9CABAD',
+      fontFamily: 'Figtree-Regular',
+      marginBottom: normalize(4),
+    },
+    consultationArrowIcon: {
+      width: normalize(16),
+      height: normalize(16),
+      transform: [{ rotate: '180deg' }],
+      tintColor: '#9CABAD',
+    },
+    completedHeader: {
+      backgroundColor: '#FFFFFF',
+      paddingTop: normalize(16),
+      paddingBottom: normalize(8),
+    },
+    completedHeaderText: {
+      fontSize: normalize(20),
+      fontFamily: 'Figtree-SemiBold',
+      color: '#2E7C9A',
+      lineHeight: normalize(28),
+      marginBottom: normalize(10),
+      paddingHorizontal: normalize(16),
+    },
+    completedHeaderLine: {
+      height: 1.5,
+      backgroundColor: '#2E7C9A',
+      width: '100%',
+    },
+    mainConsultationContainer: {
+      flexDirection: 'column',
+      paddingVertical: normalize(10),
+      paddingHorizontal: normalize(16),
+    },
+    mainConsultationTopSection: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: normalize(5),
+    },
+    consultationButtonsContainer: {
+      flexDirection: 'row',
+      gap: normalize(8),
+    },
+    chatHistoryButton: {
+      flex: 1,
+      backgroundColor: '#2E7C9A',
+      paddingHorizontal: normalize(12),
+      paddingVertical: normalize(8),
+      borderRadius: normalize(6),
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    chatHistoryIcon: {
+      width: normalize(16),
+      height: normalize(16),
+      marginRight: normalize(10),
+      tintColor: '#FFFFFF',
+    },
+    chatHistoryButtonText: {
+      color: '#FFFFFF',
+      fontSize: normalize(13),
+      fontFamily: 'Figtree-Regular',
+    },
+    prescriptionButton: {
+      flex: 1,
+      backgroundColor: '#F3F4F6',
+      borderWidth: 1,
+      borderColor: '#D1D5DB',
+      paddingHorizontal: normalize(12),
+      paddingVertical: normalize(8),
+      borderRadius: normalize(6),
+      alignItems: 'center',
+    },
+    prescriptionButtonText: {
+      color: '#374151',
+      fontSize: normalize(13),
+      fontFamily: 'Figtree-Regular',
+    },
 });
 
 export default GroupChannelListScreen;

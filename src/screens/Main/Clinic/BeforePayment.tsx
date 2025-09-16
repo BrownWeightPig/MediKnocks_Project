@@ -1,5 +1,5 @@
-// Payment plan selection screen for clinic services
-import React, { useState, useEffect, useContext } from 'react';
+// 요금제 선택 및 에스크로 결제 화면
+import React, { useState, useContext } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, Alert, ActivityIndicator, Dimensions, PixelRatio } from 'react-native';
 import { useStripe } from '@stripe/stripe-react-native';
 import axios from 'axios';
@@ -18,62 +18,137 @@ const BeforePayment: React.FC = () => {
   const { navigation } = useAppNavigation();
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
   const [loading, setLoading] = useState(false);
-  const [paymentSheetEnabled, setPaymentSheetEnabled] = useState(false);
   const { language } = useLanguage();
+  const [customerId, setCustomerId] = useState<string | null>((userInfo as any).stripeCustomerId || null);
+  const [savedCards, setSavedCards] = useState<any[]>([]);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
 
-  // Handle payment option selection
+  // 플랜 선택 처리
   const handleOptionSelect = (option: string, price: number) => {
     setSelectedOption(option);
     setFinalPrice(price);
   };
 
-  // Fetch payment sheet parameters from server
-  const fetchPaymentSheetParams = async () => {
-    let endpoint = '/payment-sheet';
 
-    if (selectedOption === '요금5') {
-      endpoint = '/payment-sheet-5';
-    } else if (selectedOption === '요금10') {
-      endpoint = '/payment-sheet-10';
+  // 저장된 결제 수단 불러오기
+  const fetchSavedCards = async () => {
+    try {
+      const response = await axios.get(
+        `http://${APP_IP}:${AUTH_PORT}/PaymentSave/get-payment-methods`,
+        {
+          params: { email: userInfo.email },
+        }
+      );
+      const { paymentMethods, customerId: responseCustomerId } = response.data;
+      setSavedCards(paymentMethods || []);
+      
+      // 기본 결제 수단 자동 선택
+      const defaultMethod = paymentMethods?.find((pm: any) => pm.is_default);
+      if (defaultMethod) {
+        setSelectedPaymentMethod(defaultMethod.id);
+      } else if (paymentMethods?.length > 0) {
+        setSelectedPaymentMethod(paymentMethods[0].id);
+      }
+      
+      if (responseCustomerId && responseCustomerId !== customerId) {
+        setCustomerId(responseCustomerId);
+        setUserInfo(prev => ({ ...prev, stripeCustomerId: responseCustomerId }));
+      }
+    } catch (error: any) {
+      console.error('Failed to fetch saved cards:', error);
+      // 저장된 카드가 없어도 계속 진행
     }
+  };
 
-    const fullUrl = `http://${APP_IP}:${AUTH_PORT}${endpoint}`;
-    console.log('Attempting to fetch payment sheet params from:', fullUrl);
+  // 에스크로 결제를 위한 파라미터 가져오기 (2.99달러)
+  const fetchPaymentSheetParams = async () => {
+    const fullUrl = `http://${APP_IP}:${AUTH_PORT}/PaymentSave/create-escrow-payment`;
+    console.log('========== ESCROW PAYMENT PARAMS ==========');
+    console.log('Creating escrow payment for $2.99');
+    console.log('Request URL:', fullUrl);
+    console.log('User Email:', userInfo.email);
+    console.log('Amount:', 299);
 
     try {
-      const response = await fetch(fullUrl, {
+      const response = await axios.post(
+        fullUrl,
+        {
+          email: userInfo.email,
+          amount: 299, // $2.99를 센트로 변환
+        },
+        {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        }
+      );
+
+      if (!response.data) {
+        throw new Error('No response from server');
+      }
+
+      const data = response.data;
+      console.log('Server response data:', data);
+
+      const { paymentIntent, ephemeralKey, customerId: responseCustomerId, paymentIntentId } = data;
+
+      if (responseCustomerId && responseCustomerId !== customerId) {
+        setCustomerId(responseCustomerId);
+        setUserInfo(prev => ({ ...prev, stripeCustomerId: responseCustomerId }));
+      }
+
+      setUserInfo((prevUserInfo) => ({
+        ...prevUserInfo,
+        paymentIntentId: paymentIntentId,
+      }));
+
+      console.log('========== ESCROW PAYMENT SUCCESS ==========');
+      return { paymentIntent, ephemeralKey, customer: responseCustomerId || customerId, paymentIntentId };
+    } catch (error: any) {
+      console.log('========== ESCROW PAYMENT ERROR ==========');
+      console.error('Escrow Payment Error:', error);
+      
+      // API가 없는 경우 기존 payment-sheet 엔드포인트 사용
+      if (error.response?.status === 404) {
+        console.log('Escrow endpoint not found, falling back to regular payment-sheet');
+        return fetchRegularPaymentSheet();
+      }
+      
+      let detailedErrorMessage = error.response?.data?.error || error.message ||
+        (language === 'en' 
+          ? 'Failed to process payment'
+          : '결제 처리에 실패했습니다');
+      
+      Alert.alert(
+        language === 'en' ? 'Error' : '오류',
+        detailedErrorMessage
+      );
+      console.log('==========================================');
+      return null;
+    }
+  };
+
+  // 기존 payment-sheet 엔드포인트 (폴백용)
+  const fetchRegularPaymentSheet = async () => {
+    try {
+      const response = await fetch(`http://${APP_IP}:${AUTH_PORT}/payment-sheet`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          amount: finalPrice,
+          amount: 299,
           email: userInfo.email,
         }),
       });
-      const responseText = await response.text();
-      console.log('Raw server response text:', responseText);
 
+      const responseText = await response.text();
+      
       if (!response.ok) {
-        let errorMessage = `Server responded with status: ${response.status}.`;
-        try {
-          const errorData = JSON.parse(responseText);
-          errorMessage += ` ${errorData.error || errorData.message || 'No specific error message.'}`;
-        } catch (e) {
-          errorMessage += ` Could not parse error response as JSON. Raw: ${responseText}`;
-        }
-        Alert.alert('Error', errorMessage);
-        return null;
+        throw new Error(`Server responded with status: ${response.status}`);
       }
 
       const data = JSON.parse(responseText);
-      console.log('Server response data:', data);
-
-      if (data.error) {
-        Alert.alert('Error', data.error);
-        return null;
-      }
-
       const { paymentIntent, ephemeralKey, customer, paymentIntentId } = data;
 
       setUserInfo((prevUserInfo) => ({
@@ -82,30 +157,38 @@ const BeforePayment: React.FC = () => {
       }));
 
       return { paymentIntent, ephemeralKey, customer, paymentIntentId };
-    } catch (error: any) {
-      console.error('Fetch Payment Sheet Params Error:', error);
-      let detailedErrorMessage = '결제 정보를 가져오는 데 실패했습니다.';
-      if (error.message) {
-        detailedErrorMessage += ` (Error: ${error.message})`;
-      }
-      if (error.toString().includes('Network request failed')) {
-        detailedErrorMessage += ' Please check your network connection and server address.';
-      }
-      Alert.alert('Error', detailedErrorMessage);
+    } catch (error) {
+      console.error('Regular payment sheet error:', error);
       return null;
     }
   };
 
-  // Initialize Stripe payment sheet
-  const initialisePaymentSheet = async () => {
+  // 에스크로 결제 처리 (저장된 카드 사용)
+  const handleEscrowPayment = async () => {
+    if (!selectedOption) {
+      Alert.alert(
+        language === 'en' ? 'Select Plan' : '플랜 선택',
+        language === 'en' ? 'Please select a payment plan' : '요금제를 선택해주세요'
+      );
+      return;
+    }
+
     setLoading(true);
     try {
+      // 저장된 카드가 없으면 먼저 로드
+      if (savedCards.length === 0) {
+        await fetchSavedCards();
+      }
+
       const params = await fetchPaymentSheetParams();
-      if (!params) return;
+      if (!params) {
+        setLoading(false);
+        return;
+      }
 
       const { paymentIntent, ephemeralKey, customer } = params;
-      const { error } = await initPaymentSheet({
-        customerId: customer,
+      const { error: initError } = await initPaymentSheet({
+        customerId: customer || customerId,
         customerEphemeralKeySecret: ephemeralKey,
         paymentIntentClientSecret: paymentIntent,
         merchantDisplayName: 'MediKnocks',
@@ -113,15 +196,59 @@ const BeforePayment: React.FC = () => {
         applePay: { merchantCountryCode: 'US' },
         style: 'automatic',
         returnURL: 'MediKnocks://stripe-redirect',
+        defaultBillingDetails: {
+          email: userInfo.email,
+        },
       });
 
-      if (!error) {
-        setPaymentSheetEnabled(true);
-      } else {
-        console.log(`Error code: ${error}`);
+      if (initError) {
+        throw new Error(initError.message);
       }
-    } catch (error) {
-      Alert.alert('Error', '결제 창 초기화에 실패했습니다.');
+
+      const { error: presentError } = await presentPaymentSheet();
+
+      if (presentError) {
+        if (presentError.code !== 'Canceled') {
+          throw new Error(presentError.message);
+        }
+      } else {
+        // 결제 성공 - 사용자 데이터 전송
+        await sendUserData();
+        
+        // 결제 완료 API 호출
+        await axios.post(`http://${APP_IP}:${AUTH_PORT}/payment-complete`, {
+          email: userInfo.email,
+          paymentIntentId: userInfo.paymentIntentId
+        }, {
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        Alert.alert(
+          language === 'en' ? 'Success' : '성공',
+          language === 'en'
+            ? '$2.99 has been placed on hold for your consultation'
+            : '상담을 위해 $2.99가 홀드되었습니다',
+          [
+            {
+              text: 'OK',
+              onPress: () => {
+                navigation.navigate(Routes.CompletePayment);
+              },
+            },
+          ]
+        );
+      }
+    } catch (error: any) {
+      console.error('Escrow payment error:', error);
+      Alert.alert(
+        language === 'en' ? 'Error' : '오류',
+        error.message || 
+          (language === 'en' 
+            ? 'Failed to process payment'
+            : '결제 처리에 실패했습니다')
+      );
     } finally {
       setLoading(false);
     }
@@ -147,47 +274,11 @@ const BeforePayment: React.FC = () => {
     }
   };
 
-  // Open payment sheet and handle payment completion
-  const openPaymentSheet = async () => {
-    setLoading(true);
-    try {
-      const { error } = await presentPaymentSheet();
-      if (error) {
-        console.log(`Error code: ${error.code}`, error.message);
-      } else {
-        await sendUserData();
 
-        console.log('payment-complete start');
-        
-        // Call payment completion API
-        await axios.post(`http://${APP_IP}:${AUTH_PORT}/payment-complete`, {
-          email: userInfo.email,
-          paymentIntentId: userInfo.paymentIntentId
-        }, {
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-        console.log('payment-complete end');
-        navigation.navigate(Routes.CompletePayment);
-      }
-    } catch (error) {
-      console.error('Payment completion error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  // Initialize payment sheet when price is selected
-  useEffect(() => {
-    if (finalPrice) {
-      initialisePaymentSheet();
-    }
-  }, [finalPrice]);
-
-  // Handle payment button press
+  // Next 버튼 처리
   const handlePayment = async () => {
-    openPaymentSheet();
+    handleEscrowPayment();
   };
 
   const isButtonDisabled = !selectedOption || loading;
@@ -216,6 +307,14 @@ const BeforePayment: React.FC = () => {
       price5: { title: '5회', amount: '$ 171.50', originalAmount: '$ 175.00', discount: '2% 할인', period: '(6개월 사용 가능)' },
       price10: { title: '10회', amount: '$ 332.50', originalAmount: '$ 350.00', discount: '5% 할인', period: '(12개월 사용 가능)' },
       continue: '다음',
+    },
+    jp: {
+      header: 'Payment Plan',
+      subHeader: 'Please choose the right payment plan for you.',
+      price1: { title: '1 time', amount: '$ 2.99', originalAmount: '$ 35.00',  period: '' },
+      price5: { title: '5 times', amount: '$ 171.50', originalAmount: '$ 175.00', discount: '2% OFF', period: '(6 months of use)' },
+      price10: { title: '10 times', amount: '$ 332.50', originalAmount: '$ 350.00', discount: '5% OFF', period: '(12 months of use)' },
+      continue: 'Next',
     },
   };
 
@@ -392,7 +491,7 @@ const styles = StyleSheet.create({
     height: scale(60),
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: scale(120),
+    marginTop: scale(60),
   },
   paymentButtonDisabled: {
     backgroundColor: '#ddd',

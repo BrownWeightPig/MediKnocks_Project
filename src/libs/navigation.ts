@@ -75,19 +75,11 @@ export type RouteParamsUnion =
       params: { from?: string };
     }
   | {
-      route: Routes.Signup;
-      params: undefined;
-    }
-  | {
       route: Routes.ForgotPassword;
       params: undefined;
     }
   | {
       route: Routes.CreateAccount;
-      params: undefined;
-    }
-  | {
-      route: Routes.VerificationAccount
       params: undefined;
     }
   | {
@@ -97,10 +89,6 @@ export type RouteParamsUnion =
   | {
       route: Routes.SetProfile
       params: { from?: string };
-    }
-  | {
-      route: Routes.MaleMedicalHistory
-      params: { isSocialLogin: boolean };
     }
   | {
       route: Routes.FemaleMedicalHistory
@@ -175,13 +163,10 @@ export enum Routes {
   GroupChannelList = 'GroupChannelList',
   GroupChannel = 'GroupChannel',
   LoginDetail = 'LoginDetail',
-  Signup = 'Signup',
   ForgotPassword = 'ForgotPassword',
   CreateAccount = 'CreateAccount',
-  VerificationAccount = 'VerificationAccount',
   PasswordSet = 'PasswordSet',
   SetProfile = 'SetProfile',
-  MaleMedicalHistory = 'MaleMedicalHistory',
   FemaleMedicalHistory = 'FemaleMedicalHistory',
   ChooseClinic = 'ChooseClinic',
   Profile = 'Profile',

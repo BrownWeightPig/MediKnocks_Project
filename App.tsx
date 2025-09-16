@@ -1,9 +1,10 @@
 import React, { useState, useEffect, createContext, useContext } from 'react';
-import { View, Image, StyleSheet, useColorScheme, Dimensions, Text, Platform, NativeModules, Linking, Alert, AppState, Vibration } from 'react-native';
+import { View, Image, StyleSheet, Text, Platform, Linking, Alert, AppState, Dimensions } from 'react-native';
+import WebSocketManager from './src/services/WebSocketManager';
 import { DialogProvider, LightUIKitTheme, ToastProvider, UIKitThemeProvider } from '@sendbird/uikit-react-native-foundation';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createStackNavigator, CardStyleInterpolators } from '@react-navigation/stack';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import auth from '@react-native-firebase/auth';
 import axios from 'axios';
@@ -14,12 +15,9 @@ import PushNotification from 'react-native-push-notification';
 
 import GroupChannelListScreen from './src/screens/Main/Chat/GroupChannelListScreen';
 import GroupChannelScreen from './src/screens/Main/Chat/GroupChannelScreen';
-import SignupScreen from './src/screens/Signup/SignupScreen';
-import VerificationAccountScreen from './src/screens/Signup/VerificationAccountScreen';
 import CreateAccountScreen from './src/screens/Signup/CreateAccountScreen';
 import { ConnectScreen, LoginDetailScreen, ForgotPasswordScreen, PasswordSetScreen } from './src/screens/Login';
 import SetProfileScreen from './src/screens/Signup/SetProfileScreen';
-import MaleMedicalHistoryScreen from './src/screens/Signup/MaleMedicalHistoryScreen';
 import ChooseClinicScreen from './src/screens/Main/Clinic/ChooseClinicScreen';
 import ProfileScreen from './src/screens/Main/Profile/ProfileScreen';
 import EditProfileScreen from './src/screens/Main/Profile/EditProfileScreen';
@@ -44,7 +42,7 @@ import { BottomTabBar } from '@react-navigation/bottom-tabs';
 global.Buffer = Buffer;
 
 // Server configuration
-export const APP_IP = '203.241.247.55'; //203.241.247.55 //3.133.37.25
+export const APP_IP = '3.133.37.25'; //203.241.247.55 //3.133.37.25(AWS)
 export const APP_PORT = '3500';
 export const AUTH_PORT = '3500';
 
@@ -53,7 +51,9 @@ export const SENDBIRD_API_TOKEN = '28cafac2785edc8317e1ff13fc1090d6c7732c50';
 const Stack = createStackNavigator();
 const APP_ID = 'D3977B5D-9B96-4530-A606-88DA7E02906A';
 const Tab = createBottomTabNavigator();
+
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const BOTTOM_NAV_WIDTH = Math.round(SCREEN_WIDTH * 0.9);
 
 SendbirdCalls.initialize(APP_ID);
 
@@ -61,7 +61,7 @@ SendbirdCalls.initialize(APP_ID);
 const ModalContext = createContext({
   isModalVisible: false,
   newChannelUrl: null as string | null,
-  showModal: (channelUrl: string) => {},
+  showModal: (_channelUrl: string) => {},
   hideModal: () => {},
 });
 
@@ -89,6 +89,16 @@ const BottomTabNavigator = () => {
           backgroundColor: 'transparent',
           borderTopWidth: 0,
           elevation: 0,
+          ...Platform.select({
+            ios: {
+              height: 70,
+              paddingBottom: 0,
+              paddingTop: 0,
+            },
+            android: {
+              height: 68,
+            },
+          }),
         },
         tabBarLabelStyle: {
           display: 'none',
@@ -105,11 +115,13 @@ const BottomTabNavigator = () => {
           >
             <View
               style={{
-                width: 366,
-                height: 68,
+                width: BOTTOM_NAV_WIDTH,
+                height: Platform.OS === 'ios' ? 70 : 68,
                 borderRadius: 50,
                 backgroundColor: '#fff',
                 overflow: 'hidden',
+                justifyContent: 'center',
+                alignItems: 'center',
               }}
             >
               <BottomTabBar {...props} />
@@ -167,10 +179,8 @@ const BottomTabNavigator = () => {
   );
 };
 
-const Navigations = ({ scheme }: { scheme?: 'light' | 'dark' | null }) => {
+const Navigations = () => {
   const { userInfo } = useUserContext();
-  const theme = scheme === 'dark' ? DarkTheme : DefaultTheme;
-  const { isModalVisible, newChannelUrl, hideModal } = useModalContext();
 
   return (
     <NavigationContainer
@@ -194,14 +204,11 @@ const Navigations = ({ scheme }: { scheme?: 'light' | 'dark' | null }) => {
         <Stack.Group>
           <Stack.Screen name={Routes.CreateAccount} component={CreateAccountScreen} options={{ headerTitle: 'Sign up', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.SetProfile} component={SetProfileScreen} options={{ headerTitle: 'Sign up', headerBackTitle: ' ' }} />
-          <Stack.Screen name={Routes.MaleMedicalHistory} component={MaleMedicalHistoryScreen} options={{ headerTitle: 'Sign up', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.ForgotPassword} component={ForgotPasswordScreen} options={{ headerTitle: 'Forgot Password', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.BeforePayment} component={BeforePayment} options={{ headerTitle: 'Payment Plan', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.GroupChannel} component={GroupChannelScreen} options={{ headerTitle: ' ', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.EditProfile} component={EditProfileScreen} options={{ headerTitle: 'Profile', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.AccountScreen} component={AccountScreen} options={{ headerTitle: 'Account', headerBackTitle: ' ' }} />
-          <Stack.Screen name={Routes.Signup} component={SignupScreen} />
-          <Stack.Screen name={Routes.VerificationAccount} component={VerificationAccountScreen} />
           <Stack.Screen name={Routes.PasswordSet} component={PasswordSetScreen} />
           <Stack.Screen options={{ headerShown: false, headerBackTitle: ' ' }} name={Routes.ChooseClinic} component={BottomTabNavigator} />
           <Stack.Screen options={{ headerShown: false, headerBackTitle: ' ' }} name={Routes.CompleteSignup} component={CompleteSignup} />
@@ -218,7 +225,6 @@ const Navigations = ({ scheme }: { scheme?: 'light' | 'dark' | null }) => {
 };
 
 const App = () => {
-  const scheme = useColorScheme();
   const [isLoading, setIsLoading] = useState(true);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [newChannelUrl, setNewChannelUrl] = useState<string | null>(null);
@@ -227,23 +233,38 @@ const App = () => {
   // Check app version compatibility with server
   const checkVersion = async () => {
     try {
+      console.log('========== VERSION CHECK START ==========');
+      console.log('Sending version to server:', '1.0.1');
+      console.log('Server URL:', `http://${APP_IP}:${AUTH_PORT}/UserVersion`);
+      
       const response = await axios.post(`http://${APP_IP}:${AUTH_PORT}/UserVersion`, {
         version: '1.0.1',
       });
-      console.log('Version: ', response.data.message);
+      
+      console.log('Server Response Status:', response.status);
+      console.log('Server Response Data:', response.data);
+      console.log('Server Message:', response.data.message);
   
       if (response.status === 200 && response.data.message === 'yes version') {
-        console.log('App version matches.');
+        console.log('✅ App version matches - Update NOT required');
         setIsUpdateRequired(false);
       } else {
-        console.log('App version mismatch.');
+        console.log('❌ App version mismatch - Update REQUIRED');
+        console.log('Expected: "yes version", Got:', response.data.message);
         setIsUpdateRequired(true);
         showVersionAlert();
       }
+      console.log('========== VERSION CHECK END ==========');
     } catch (error) {
+      console.log('========== VERSION CHECK ERROR ==========');
       console.error('Version check failed:', error);
+      if (axios.isAxiosError(error)) {
+        console.error('Response status:', error.response?.status);
+        console.error('Response data:', error.response?.data);
+      }
       setIsUpdateRequired(true);
       showVersionAlert();
+      console.log('========================================');
     } finally {
       setIsLoading(false);
     }
@@ -272,18 +293,26 @@ const App = () => {
     );
   };
   
-  // Monitor app state changes for update requirement
+  // Monitor app state changes for update requirement and WebSocket
   useEffect(() => {
     const handleAppStateChange = (nextAppState: any) => {
       if (nextAppState === 'active' && isUpdateRequired) {
         showVersionAlert();
       }
+
+      // Disconnect WebSocket when app goes to background
+      if (nextAppState === 'background' || nextAppState === 'inactive') {
+        console.log('App going to background, disconnecting WebSocket');
+        WebSocketManager.disconnect();
+      }
     };
-  
+
     const subscription = AppState.addEventListener('change', handleAppStateChange);
-  
+
     return () => {
       subscription.remove();
+      // Disconnect WebSocket when app is closing
+      WebSocketManager.disconnect();
     };
   }, [isUpdateRequired]);
 
@@ -317,14 +346,14 @@ const App = () => {
   return (
     <UserProvider>
       <ModalContext.Provider value={{ isModalVisible, newChannelUrl, showModal, hideModal }}>
-        <InitializeApp scheme={scheme} isLoading={isLoading} setIsLoading={setIsLoading} />
+        <InitializeApp isLoading={isLoading} setIsLoading={setIsLoading} />
       </ModalContext.Provider>
     </UserProvider>
   );
 };
 
 // Initialize app with authentication and configuration
-const InitializeApp = ({ scheme, isLoading, setIsLoading }: { scheme: any, isLoading: boolean, setIsLoading: (value: boolean) => void }) => {
+const InitializeApp = ({ isLoading, setIsLoading }: { isLoading: boolean, setIsLoading: (value: boolean) => void }) => {
   const { setUserInfo } = useUserContext();
   const navigation = navigationRef.current;
   const [stripePublishableKey, setStripePublishableKey] = useState('');
@@ -397,7 +426,7 @@ const InitializeApp = ({ scheme, isLoading, setIsLoading }: { scheme: any, isLoa
             <UIKitThemeProvider theme={LightUIKitTheme}>
               <DialogProvider>
                 <ToastProvider>
-                  <Navigations scheme={scheme} />
+                  <Navigations />
                 </ToastProvider>
               </DialogProvider>
             </UIKitThemeProvider>
@@ -422,17 +451,28 @@ const styles = StyleSheet.create({
   tabIconContainer: {
     alignItems: 'center',
     flexDirection: 'column',
+    justifyContent: 'center',
+    flex: 1,
+    ...Platform.select({
+      ios: {
+        paddingTop: 8,
+        paddingBottom: 8,
+      },
+      android: {
+        paddingBottom: 0,
+      },
+    }),
   },
   icon: {
     width: 22,
     height: 22,
-    marginBottom: 4,
+    marginBottom: Platform.OS === 'ios' ? 3 : 4,
   },
   iconText: {
     fontSize: 12,
     fontFamily: 'Figtree-SemiBold',
-    lineHeight: 15,
-    marginBottom: 10,
+    lineHeight: Platform.OS === 'ios' ? 14 : 15,
+    marginBottom: 0,
   },
 });
 

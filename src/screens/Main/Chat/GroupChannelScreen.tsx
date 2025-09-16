@@ -919,7 +919,13 @@ const GroupChannelScreen: React.FC = () => {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#fff' }}>
+    <>
+      <StatusBar 
+        barStyle="dark-content" 
+        backgroundColor="white"
+        translucent={false}
+      />
+      <View style={{ flex: 1, backgroundColor: '#fff' }}>
        {showVideoCall && roomId && (
         videoMode === 'floating' ? (
           <View style={styles.floatingVideoWrapper}>
@@ -1167,6 +1173,7 @@ const GroupChannelScreen: React.FC = () => {
         </Modal>
       )}
     </View>
+    </>
   );
 };
 

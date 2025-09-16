@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { SafeAreaView, View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, TextInput, Alert, Animated, ActivityIndicator, BackHandler, ToastAndroid } from 'react-native';
+import { SafeAreaView, View, Text, Image, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, TextInput, Alert, Animated, ActivityIndicator, BackHandler, ToastAndroid, Modal } from 'react-native';
 import { useAppNavigation, Routes, RouteParamsUnion } from '../../libs/navigation';
 import { login, googleSignIn } from '../../../Firebase';
 import { useLanguage, Language } from '../../contexts/LanguageContext';
@@ -21,7 +21,7 @@ import { APP_IP, APP_PORT, AUTH_PORT } from '../../../App';
 import { normalize, normalizeHeight, normalizeFont } from '../Main/Clinic/ChooseClinicScreen';
 
 type Props = {
-  route: {
+  route?: {
     params: Extract<RouteParamsUnion, { route: Routes.LoginDetail }>['params'];
   };
 };
@@ -39,7 +39,21 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
   const [isPasswordFocused, setIsPasswordFocused] = useState<boolean>(false);
   const { language, setLanguage } = useLanguage();
   const [isLanguageModalVisible, setIsLanguageModalVisible] = useState<boolean>(false);
+  const languageSlideAnim = useRef(new Animated.Value(0)).current;
   const { sdk, setUser } = useRootContext();
+
+  // Language modal animation
+  useEffect(() => {
+    if (isLanguageModalVisible) {
+      Animated.timing(languageSlideAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      languageSlideAnim.setValue(0);
+    }
+  }, [isLanguageModalVisible, languageSlideAnim]);
 
   // Track back button presses for exit confirmation
   const backPressCountRef = useRef(0);
@@ -176,6 +190,10 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
         ? messaging().getToken()
         : messaging().getAPNSToken());
       
+      // userToken(FCM/APNS 토큰) 로그 출력
+      console.log('========================================');
+      console.log('userToken:', deviceToken);
+      console.log('========================================');
       logger.info(`Device token: ${deviceToken}`);
   
       if (deviceToken) {
@@ -247,10 +265,10 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
   }, []);
 
   useEffect(() => {
-    if (route.params?.from === 'CompleteSignup' && userInfo.email) {
+    if (route?.params?.from === 'CompleteSignup' && userInfo.email) {
       setEmail(userInfo.email);
     }
-  }, [route.params?.from, userInfo.email]);
+  }, [route?.params?.from, userInfo.email]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -377,6 +395,18 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     setLoading(true);
     setEmailError(null); 
     setPasswordError(null); 
+
+    // userToken 가져오기 및 로그 출력
+    try {
+      const userToken = await (Platform.OS === 'android' 
+        ? messaging().getToken() 
+        : messaging().getAPNSToken());
+      console.log('========================================');
+      console.log('userToken:', userToken);
+      console.log('========================================');
+    } catch (error) {
+      console.log('Failed to get userToken:', error);
+    }
 
     const trimmedEmail = email.trim();
     const isEmailFormatValid = validateEmail(trimmedEmail);
@@ -690,14 +720,31 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
             </TouchableOpacity>
           </View>
 
-          {isLanguageModalVisible && (
-            <>
+          <Modal
+            animationType="none"
+            transparent={true}
+            visible={isLanguageModalVisible}
+            onRequestClose={() => setIsLanguageModalVisible(false)}
+          >
+            <View style={styles.modalContainer}>
               <TouchableOpacity 
                 style={styles.modalOverlay}
                 activeOpacity={1}
                 onPress={() => setIsLanguageModalVisible(false)}
               />
-              <View style={styles.bottomSheetModal}>
+              <Animated.View 
+                style={[
+                  styles.bottomSheetModal,
+                  {
+                    transform: [{
+                      translateY: languageSlideAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [400, 0],
+                      }),
+                    }],
+                  },
+                ]}
+              >
                 <Text style={styles.modalTitle}>Select Language</Text>
                 {languageOptions.map((option) => (
                   <TouchableOpacity
@@ -724,9 +771,9 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
                     )}
                   </TouchableOpacity>
                 ))}
-              </View>
-            </>
-          )}
+              </Animated.View>
+            </View>
+          </Modal>
           </>
           )}
 
@@ -852,7 +899,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
                     ...prev,
                     isSocialLogin: false, 
                   }));
-                  navigation.navigate(Routes.SetProfile);
+                  navigation.navigate(Routes.CreateAccount);
                 }}>
                 <Text style={styles.signUpText}>{currentTexts?.signUp || 'Sign up'}</Text>
               </TouchableOpacity>
@@ -1095,6 +1142,10 @@ const styles = StyleSheet.create({
   logoImage: {
     width: normalize(390),
   },
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
   modalOverlay: {
     position: 'absolute',
     top: 0,
@@ -1105,10 +1156,6 @@ const styles = StyleSheet.create({
     zIndex: 1001,
   },
   bottomSheetModal: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: 'white',
     borderTopLeftRadius: normalize(20),
     borderTopRightRadius: normalize(20),

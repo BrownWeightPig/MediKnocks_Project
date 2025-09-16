@@ -517,7 +517,7 @@ const EditProfileScreen: React.FC = () => {
               <Text style={styles.label}>{texts[language].gender}</Text>
                 {isIOS ? (
                   <Dropdown
-                    style={[styles.dropdown,{marginTop: normalize(0),borderBottomColor: 'black'} ,genderError ? styles.inputContainerError : null]} 
+                    style={[styles.dropdown,{marginTop: Platform.OS === 'ios' ? normalize(2) : normalize(0),borderBottomColor: 'black'} ,genderError ? styles.inputContainerError : null]} 
                     data={genderItems}
                     labelField="label"
                     valueField="value"
@@ -878,7 +878,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 5/3,
     borderBottomColor: '#2F3637',
     paddingVertical: 8,
-    marginTop: -5,
+    marginTop: Platform.OS === 'ios' ? 2 : -5,
+    ...Platform.select({
+      ios: {
+        height: 40,
+        paddingBottom: 12,
+      },
+      android: {},
+    }),
   },
   dropdown: {
     backgroundColor: 'white',
@@ -887,8 +894,14 @@ const styles = StyleSheet.create({
     borderBottomColor: '#d3d3d3',
     justifyContent: 'center',
     height: 40,
-    marginTop: -9,
+    marginTop: Platform.OS === 'ios' ? -5 : -9,
     borderRadius: 0,
+    ...Platform.select({
+      ios: {
+        paddingBottom: 2,
+      },
+      android: {},
+    }),
   },
   dropdownContainer: {
     borderColor: '#d3d3d3',
