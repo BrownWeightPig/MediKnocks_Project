@@ -149,21 +149,21 @@ const SetProfileScreen: React.FC<Props> = ({ route }) => {
       invalidDateError: 'Por favor, ingresa una fecha válida.',
     },
     ko: {
-      profile: 'Profile Input',
-      enterProfile: 'Please enter your profile.',
+      profile: '프로필 입력',
+      enterProfile: '프로필을 입력해주세요.',
       phonePlaceholder: '(000) 123-4567',
-      firstNamePlaceholder: 'First Name',
-      lastNamePlaceholder: 'Last Name',
-      birthPlaceholder: 'Date of Birth',
-      genderPlaceholder: 'Gender',
-      selectGenderPlaceholder: 'Select',
-      continueButton: 'Next',
-      birthDateError: 'Please enter your date of birth.',
-      invalidDateError: 'Please enter a valid date.',
-      selectYourGender: 'Select Your Gender',
-      male: 'Male',
-      female: 'Female',
-      genderError: 'Please select your gender.',
+      firstNamePlaceholder: '이름',
+      lastNamePlaceholder: '성',
+      birthPlaceholder: '생년월일',
+      genderPlaceholder: '성별',
+      selectGenderPlaceholder: '선택',
+      continueButton: '다음',
+      birthDateError: '생년월일을 입력해주세요.',
+      invalidDateError: '올바른 날짜를 입력해주세요.',
+      selectYourGender: '성별을 선택해주세요',
+      male: '남성',
+      female: '여성',
+      genderError: '성별을 선택해주세요.',
     },
     jp: {
       profile: 'プロフィール入力',
@@ -237,16 +237,20 @@ const formatPhoneNumber = (value: string): string => {
 
   // Handle birth date selection from date picker
   const handleBirthDateChange = (date: Date) => {
+    // Use local date methods to get the correct values
     const month = date.getMonth() + 1; // getMonth() starts from 0
     const day = date.getDate();
     const year = date.getFullYear();
 
     // Add leading zeros for single digits
-    const formattedMonth = month < 10 ? `0${month}` : month;
-    const formattedDay = day < 10 ? `0${day}` : day;
+    const formattedMonth = month.toString().padStart(2, '0');
+    const formattedDay = day.toString().padStart(2, '0');
 
     // Format as MM/DD/YYYY
     const formattedDate = `${formattedMonth}/${formattedDay}/${year}`;
+
+    console.log('Selected date:', date);
+    console.log('Formatted date:', formattedDate);
 
     setBirthDate(formattedDate);
     setBirthDateError(null);
@@ -386,9 +390,17 @@ const formatPhoneNumber = (value: string): string => {
               onCancel={() => {
                 setDatePickerVisible(false);
               }}
-              display={'spinner'}
+              display="spinner"
               minimumDate={new Date(1900, 0, 1)}
               maximumDate={new Date()}
+              date={birthDate ? (() => {
+                const parts = birthDate.split('/');
+                if (parts.length === 3) {
+                  // MM/DD/YYYY format - month is 0-indexed in Date constructor
+                  return new Date(parseInt(parts[2]), parseInt(parts[0]) - 1, parseInt(parts[1]));
+                }
+                return new Date(2000, 0, 1); // Default to Jan 1, 2000 if no date
+              })() : new Date(2000, 0, 1)}
             />
           </TouchableOpacity>
           {birthDateError && <Text style={styles.errorTextBelowField}>{birthDateError}</Text>}
@@ -439,7 +451,6 @@ const formatPhoneNumber = (value: string): string => {
                  'プライバシー通知'}
               </Text>
             </TouchableOpacity>
-            <Text style={styles.termsText}>.</Text>
           </View>
         </View>
 
@@ -472,7 +483,6 @@ const formatPhoneNumber = (value: string): string => {
                  '利用規約'}
               </Text>
             </TouchableOpacity>
-            <Text style={styles.termsText}>.</Text>
           </View>
         </View>
       </View>
@@ -596,7 +606,7 @@ const formatPhoneNumber = (value: string): string => {
               </TouchableOpacity>
             </View>
             <WebView
-              source={{ uri: `https://docs.google.com/viewer?url=${encodeURIComponent('https://www.shopify.com/tools/policy-generator/show/JMpR3%2FNTahxT--iSyFM77X2XQuKCdA--ifh2MV45zh4wbI8U9uli8w==.pdf')}&embedded=true` }}
+              source={{ uri: 'https://medi-knocks.com/policy/terms-and-conditions' }}
               style={styles.webViewModal}
               scrollEnabled={true}
               nestedScrollEnabled={true}
@@ -827,12 +837,14 @@ const styles = StyleSheet.create({
     fontSize: normalize(14),
     fontFamily: 'Figtree-Regular',
     color: '#9CABAD',
+    lineHeight: normalize(18),
   },
   privacyLink: {
     fontSize: normalize(14),
     fontFamily: 'Figtree-Regular',
     color: '#006AFF',
     textDecorationLine: 'underline',
+    lineHeight: normalize(18),
   },
   modalOverlay: {
     flex: 1,
@@ -882,7 +894,7 @@ const styles = StyleSheet.create({
   // WebView 모달 스타일
   webViewModalContainer: {
     width: '90%',
-    height: '80%',
+    height: '85%',
     backgroundColor: 'white',
     borderRadius: normalize(20),
     overflow: 'hidden',
@@ -896,7 +908,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   webViewModalHeader: {
-    height: normalize(60),
+    height: normalize(65),
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -909,6 +921,7 @@ const styles = StyleSheet.create({
     fontSize: normalize(18),
     fontFamily: 'Figtree-Bold',
     color: '#2F3637',
+    lineHeight: normalize(24),
   },
   modalCloseButton: {
     padding: normalize(5),
@@ -919,6 +932,7 @@ const styles = StyleSheet.create({
   },
   webViewModal: {
     flex: 1,
+    marginBottom: normalize(10),
   },
   loadingContainer: {
     flex: 1,

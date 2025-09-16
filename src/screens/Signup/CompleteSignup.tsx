@@ -22,10 +22,10 @@ const CompleteSignup: React.FC = () => {
       login: 'Start MediKnocks!',
     },
     ko: {
-      welcome1: '메디녹스에 오신 것을',
+      welcome1: 'MediKnocks에 오신 것을',
       welcome2: '환영합니다!',
       tagline: '건강을 향한 첫걸음',
-      login: '메디녹스 시작하기',
+      login: 'MediKnocks 시작하기',
     },
     es: {
       welcome1: 'Bienvenido a',
@@ -34,10 +34,10 @@ const CompleteSignup: React.FC = () => {
       login: 'Iniciar sesión',
     },
     jp: {
-      welcome1: 'メディノックスへ',
+      welcome1: 'MediKnocksへ',
       welcome2: 'ようこそ！',
       tagline: '健康への第一歩',
-      login: 'メディノックスを始める',
+      login: 'MediKnocksを始める',
     },
   };
   
@@ -181,6 +181,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-SemiBold',
     color: '#01B6CD',
     textAlign: 'center',
+    lineHeight: 42,
   },
   welcome2: {
     fontSize: 46,
@@ -189,6 +190,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: normalizeHeight(5),
     marginBottom: normalizeHeight(20),
+    lineHeight: 54,
   },
   tagline: {
     fontSize: 14,
@@ -196,6 +198,7 @@ const styles = StyleSheet.create({
     color: '#5E5E5E',
     textAlign: 'center',
     marginBottom: normalizeHeight(50),
+    lineHeight: 20,
   },
   loginButton: {
     backgroundColor: '#01B6CD',
@@ -210,6 +213,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: normalizeFont(24),
     fontFamily: 'Figtree-Bold',
+    lineHeight: normalizeFont(30),
   },
 });
 

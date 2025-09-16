@@ -81,6 +81,58 @@ export const useModalContext = () => useContext(ModalContext);
 
 // Bottom tab navigator with custom styling
 const BottomTabNavigator = () => {
+  const [hasOngoingConsultation, setHasOngoingConsultation] = useState(false);
+  const { userInfo } = useUserContext();
+
+  // Listen to WebSocket status updates
+  useEffect(() => {
+    const handleWebSocketMessage = (message: any) => {
+      console.log('[BottomNav] Raw WebSocket message:', JSON.stringify(message));
+
+      // Handle STATUS_UPDATE messages - status is in message.data.status
+      if (message.type === 'STATUS_UPDATE') {
+        if (message.data && message.data.status) {
+          const status = message.data.status;
+          console.log('[BottomNav] Extracted status from data.status:', status);
+
+          // Check if there's an ongoing pre-examination or main consultation
+          const isOngoing =
+            status === 'PRE_EXAMINATION_IN_PROGRESS' ||
+            status === 'MAIN_CONSULTATION_IN_PROGRESS';
+
+          console.log('[BottomNav] Status check - isOngoing:', isOngoing);
+          setHasOngoingConsultation(isOngoing);
+        } else {
+          console.log('[BottomNav] STATUS_UPDATE but missing data.status field');
+        }
+      }
+    };
+
+    // Connect WebSocket if not connected
+    if (!WebSocketManager.isConnected() && userInfo?.email) {
+      WebSocketManager.connect(userInfo.email);
+    }
+
+    WebSocketManager.addMessageHandler(handleWebSocketMessage);
+
+    // Request initial status
+    if (userInfo?.email) {
+      setTimeout(() => {
+        const statusMessage = {
+          type: 'GET_STATUS',
+          userEmail: userInfo.email
+        };
+        WebSocketManager.send(statusMessage);
+      }, 1000);
+    }
+
+    return () => {
+      WebSocketManager.removeMessageHandler(handleWebSocketMessage);
+    };
+  }, [userInfo?.email]);
+
+  console.log('[BottomNav] Current hasOngoingConsultation state:', hasOngoingConsultation);
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -151,10 +203,15 @@ const BottomTabNavigator = () => {
         options={{
           tabBarIcon: ({ focused }) => (
             <View style={styles.tabIconContainer}>
-              <Image
-                source={focused ? require('./src/assets/History.png') : require('./src/assets/Disable_History.png')}
-                style={styles.icon}
-              />
+              <View style={{ position: 'relative' }}>
+                <Image
+                  source={focused ? require('./src/assets/History.png') : require('./src/assets/Disable_History.png')}
+                  style={styles.icon}
+                />
+                {hasOngoingConsultation && (
+                  <View style={styles.redDot} />
+                )}
+              </View>
               <Text style={[styles.iconText, { color: focused ? '#2E7C9A' : '#9CABAD' }]}>History</Text>
             </View>
           ),
@@ -473,6 +530,15 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-SemiBold',
     lineHeight: Platform.OS === 'ios' ? 14 : 15,
     marginBottom: 0,
+  },
+  redDot: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#FF0000',
   },
 });
 

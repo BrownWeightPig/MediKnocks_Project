@@ -69,6 +69,23 @@ const translationsData: Record<Language, Record<TranslationKeys, string>> = {
     confirm: '확인',
     edit: '수정',
   },
+  jp: {
+    lbs: 'ポンド', feet: 'フィート', inch: 'インチ',
+    currentlySmoking: '現在喫煙中', quitSmoking: '禁煙済み', neverSmoked: '喫煙経験なし',
+    drinkFrequently: '頻繁に飲酒', drinkOccasionally: '時々飲酒', doNotDrink: '飲酒しない',
+    possible: '可能性あり', impossible: '可能性なし',
+    pleaseOpenChat: 'チャットを開いて\n回答を入力してください', iDontRememberExactly: '正確には覚えていません',
+    or: 'または', yes: 'はい', no: 'いいえ', send: '送信',
+    symptomPlaceholder: '例）3日間腹痛が続いています',
+    symptomExamplePlaceholder7: '例）風邪かインフルエンザだと思います',
+    symptomExamplePlaceholder8: '例）2年前に糖尿病と診断されました',
+    symptomExamplePlaceholder9: '例）父が心臓病を患っています',
+    symptomExamplePlaceholder10: '例）頭痛のため時々イブプロフェンを服用',
+    symptomExamplePlaceholder11: '例）ペニシリンアレルギーがあります',
+    'Not sure': 'わからない', noSkip: 'いいえ（スキップ）',
+    confirm: '確認',
+    edit: '編集',
+  },
 };
 const getTranslatedStringInternal = (language: Language, key: TranslationKeys): string => translationsData[language]?.[key] || translationsData['en']?.[key] || key.toString();
 

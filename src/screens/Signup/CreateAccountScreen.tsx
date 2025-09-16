@@ -847,8 +847,8 @@ const handleEmailChange = async (text: string) => {
 </View>
 
           {password.length === 0 && (
-          <Text style={{ color: '#6B7677', fontFamily: 'Figtree-Regular', fontSize: normalize(12) }}>
-              {language === 'en' 
+          <Text style={{ color: '#6B7677', fontFamily: 'Figtree-Regular', fontSize: normalize(12), lineHeight: normalize(16) }}>
+              {language === 'en'
             ? 'Password must be 8-15 characters and include uppercase, lowercase, number, and special character.'
             : language === 'es'
             ? 'La contraseña debe tener entre 8 y 15 caracteres e incluir mayúsculas, minúsculas, números y caracteres especiales.'
@@ -862,8 +862,8 @@ const handleEmailChange = async (text: string) => {
           )}
 
           {password.length > 1 && !passwordError && (
-            <Text style={{ color: '#01B6CD', fontFamily: 'Figtree-Regular', fontSize: normalize(12) }}>
-              {language === 'en' ? 'Correct password' : 
+            <Text style={{ color: '#01B6CD', fontFamily: 'Figtree-Regular', fontSize: normalize(12), lineHeight: normalize(16) }}>
+              {language === 'en' ? 'Correct password' :
               language === 'es' ? 'Contraseña correcta' :
               language === 'ko' ? '올바른 비밀번호입니다' :
               '正しいパスワードです'}
@@ -919,13 +919,13 @@ const handleEmailChange = async (text: string) => {
     </View>
 
       {confirmPassword.length > 0 && (
-        <Text style={{ color: doPasswordsMatch ? '#01B6CD' : 'red', marginBottom: normalize(10), fontFamily: 'Figtree-Regular', fontSize: normalize(12) }}>
-          {doPasswordsMatch 
-            ? (language === 'en' ? 'Passwords match' : 
-              language === 'es' ? 'Las contraseñas coinciden' :
-              language === 'ko' ? '비밀번호가 일치합니다' :
-              'パスワードが一致します')
-            : (language === 'en' ? 'Passwords not match' : 
+        <Text style={{ color: doPasswordsMatch ? '#01B6CD' : 'red', marginBottom: normalize(10), fontFamily: 'Figtree-Regular', fontSize: normalize(12), lineHeight: normalize(16) }}>
+          {doPasswordsMatch
+            ? (language === 'en' ? 'Correct password' :
+              language === 'es' ? 'Contraseña correcta' :
+              language === 'ko' ? '올바른 비밀번호입니다' :
+              '正しいパスワードです')
+            : (language === 'en' ? 'Passwords not match' :
               language === 'es' ? 'contraseñas no coinciden' :
               language === 'ko' ? '비밀번호가 일치하지 않습니다' :
               'パスワードが一致しません')}

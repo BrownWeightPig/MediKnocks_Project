@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useImperativeHandle, forwardRef } from 'react';
 import {
   Alert, Platform, StyleSheet, TouchableOpacity, View,
-  TextInput as RNTextInput , Image, Text, Linking, Modal, Keyboard, 
+  TextInput as RNTextInput, Image, Text, Linking, Modal, Keyboard,
 } from 'react-native';
 import * as ImagePicker from 'react-native-image-picker';
 import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
@@ -39,7 +39,7 @@ const SendInput = forwardRef<SendInputHandle, SendInputProps>(({
   disabled = false,
   externalText,
   onExternalTextChange,
-  currentStep = 0, 
+  currentStep = 0,
   onSendMessage,
   step1Value = '',
   step2Feet = '',
@@ -51,6 +51,8 @@ const SendInput = forwardRef<SendInputHandle, SendInputProps>(({
   const [inputHeight, setInputHeight] = useState(44);
   const [showAttachmentOptions, setShowAttachmentOptions] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [showSTTModal, setShowSTTModal] = useState(false);
   const inputRef = useRef<RNTextInput>(null);
   const { language } = useLanguage();
   const sttBaseText = useRef('');
@@ -167,6 +169,45 @@ const SendInput = forwardRef<SendInputHandle, SendInputProps>(({
   };
 
   // ⭐️ [수정] 'leave' 케이스 제거
+  const startSTT = async () => {
+    try {
+      const hasPermission = await checkPermission('mic');
+      if (!hasPermission) return;
+
+      setIsRecording(true);
+      sttBaseText.current = text; // Save current text as base
+
+      // Set language for Voice recognition
+      const sttLanguage = language === 'ko' ? 'ko-KR' :
+                          language === 'es' ? 'es-ES' :
+                          language === 'jp' ? 'ja-JP' : 'en-US';
+
+      await Voice.start(sttLanguage);
+    } catch (error) {
+      logger.error('Failed to start STT:', error);
+      setIsRecording(false);
+    }
+  };
+
+  const stopSTT = async () => {
+    try {
+      await Voice.stop();
+      setIsRecording(false);
+      setShowSTTModal(false);
+    } catch (error) {
+      logger.error('Failed to stop STT:', error);
+      setIsRecording(false);
+    }
+  };
+
+  const toggleSTT = async () => {
+    if (isRecording) {
+      await stopSTT();
+    } else {
+      await startSTT();
+    }
+  };
+
   const handleMediaPick = async (mode: 'photo' | 'video' | 'gallery') => {
     setShowAttachmentOptions(false);
     if (mode === 'photo' && !(await checkPermission('camera'))) return;
@@ -231,7 +272,18 @@ const SendInput = forwardRef<SendInputHandle, SendInputProps>(({
             <TouchableOpacity style={styles.sendButton} onPress={onPressSend} disabled={disabled}>
               <Icon icon="send" size={30} color="#01B6CD" />
             </TouchableOpacity>
-          ) : null}
+          ) : (
+            <TouchableOpacity
+              style={styles.sttButton}
+              onPress={() => setShowSTTModal(true)}
+              disabled={disabled}
+            >
+              <Image
+                source={require('../assets/MicIcon.png')}
+                style={styles.micIcon}
+              />
+            </TouchableOpacity>
+          )}
         </View>
         {showAttachmentOptions && (
           <View style={styles.attachmentOptionsContainer}>
@@ -241,7 +293,59 @@ const SendInput = forwardRef<SendInputHandle, SendInputProps>(({
             {/* ⭐️ [수정] Leave 버튼 제거 */}
           </View>
         )}
-        {/* ⭐️ [수정] Leave 관련 Modal 전체 제거 */}
+        {/* STT Modal */}
+        <Modal
+          animationType="slide"
+          transparent={true}
+          visible={showSTTModal}
+          onRequestClose={() => {
+            if (isRecording) {
+              stopSTT();
+            }
+            setShowSTTModal(false);
+          }}
+        >
+          <TouchableOpacity
+            style={styles.sttModalOverlay}
+            activeOpacity={1}
+            onPress={() => {
+              if (isRecording) {
+                stopSTT();
+              }
+              setShowSTTModal(false);
+            }}
+          >
+            <TouchableOpacity
+              style={styles.sttModalContainer}
+              activeOpacity={1}
+              onPress={() => {}}
+            >
+              <Text style={styles.sttModalTitle}>
+                {language === 'ko' ? '현재 상태를 설명해주세요' :
+                 language === 'es' ? 'Por favor describe tu condición actual' :
+                 language === 'jp' ? '現在の状態を説明してください' :
+                 'Please describe your current condition'}
+              </Text>
+              <TouchableOpacity
+                style={[styles.sttRecordButton, isRecording && styles.sttRecordButtonActive]}
+                onPress={toggleSTT}
+              >
+                {isRecording ? (
+                  <Image
+                    source={require('../assets/loading.gif')}
+                    style={styles.sttLoadingIcon}
+                  />
+                ) : (
+                  <Image
+                    source={require('../assets/MicIcon.png')}
+                    style={styles.sttMicIcon}
+                    tintColor="white"
+                  />
+                )}
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
       </>
     );
   }
@@ -255,6 +359,51 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16, color: '#000', paddingVertical: 4, fontFamily: 'Figtree-Regular', borderRadius: 10, borderWidth: 2, borderColor: '#A8A7A7', backgroundColor: 'white', paddingHorizontal: 15, justifyContent: 'center', marginLeft: 5, },
   attachmentIcon: { width: 40, height: 40, tintColor: '#01B6CD', alignSelf: 'flex-end', },
   sendButton: { marginLeft: 10, },
+  sttButton: { marginLeft: 10, padding: 5, },
+  micIcon: { width: 28, height: 28, },
+  // STT Modal Styles
+  sttModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  sttModalContainer: {
+    backgroundColor: 'white',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 30,
+    paddingBottom: Platform.OS === 'ios' ? 40 : 30,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+  },
+  sttModalTitle: {
+    fontSize: 15,
+    fontFamily: 'Figtree-Bold',
+    color: '#4B5354',
+    marginBottom: 30,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  sttRecordButton: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: 'rgba(1, 182, 205, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sttRecordButtonActive: {
+    backgroundColor: '#01B6CD',
+  },
+  sttMicIcon: {
+    width: 40,
+    height: 40,
+  },
+  sttLoadingIcon: {
+    width: 40,
+    height: 40,
+    tintColor: 'white',
+  },
   attachmentOptionsContainer: { flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 12, backgroundColor: '#fff', },
   attachmentOption: { alignItems: 'center', },
   optionIcon: { width: 30, height: 30, marginBottom: 4, tintColor: '#01B6CD', },

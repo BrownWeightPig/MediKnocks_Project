@@ -11,6 +11,7 @@
     "clean": "react-native-clean-project"
   },
   "dependencies": {
+    "@google-cloud/text-to-speech": "^6.3.0",
     "@invertase/react-native-apple-authentication": "^2.3.0",
     "@notifee/react-native": "^9.1.8",
     "@react-native-async-storage/async-storage": "^1.19.3",
@@ -36,7 +37,7 @@
     "@sendbird/chat": "^4.9.14",
     "@sendbird/uikit-react-native-foundation": "^3.1.1",
     "@stripe/stripe-react-native": "^0.38.1",
-    "axios": "^1.7.2",
+    "axios": "^1.12.2",
     "buffer": "^6.0.3",
     "date-fns-tz": "^3.2.0",
     "dayjs": "^1.11.10",

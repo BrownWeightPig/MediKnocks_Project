@@ -100,10 +100,10 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/good evening/gi, 'こんばんは')
       
       // Medical consultation terms
-      .replace(/Pre-examination/gi, '事前診察')
-      .replace(/pre-examination/gi, '事前診察')
-      .replace(/Pre examination/gi, '事前診察')
-      .replace(/pre examination/gi, '事前診察')
+      .replace(/Pre-examination/gi, '予診')
+      .replace(/pre-examination/gi, '予診')
+      .replace(/Pre examination/gi, '予診')
+      .replace(/pre examination/gi, '予診')
       .replace(/consultation/gi, '診察')
       .replace(/Consultation/gi, '診察')
       .replace(/appointment/gi, '予約')
@@ -208,6 +208,8 @@ const GroupChannelListScreen: React.FC = () => {
   const messageHandlerRef = useRef<((message: any) => void) | null>(null);
   const [consultationChannel, setConsultationChannel] = useState<GroupChannel | null>(null);
   const [userSelectMedicalDep, setUserSelectMedicalDep] = useState<string[]>([]);
+  const [hasOngoingPreExamination, setHasOngoingPreExamination] = useState(false);
+  const [hasOngoingMainConsultation, setHasOngoingMainConsultation] = useState(false);
 
   const texts = useMemo(() => ({
      en: {
@@ -256,7 +258,7 @@ const GroupChannelListScreen: React.FC = () => {
       translationError: "번역 오류",
     },
     jp: {
-      preExamination: "事前診察",
+      preExamination: "予診",
       mainConsultation: "診察",
       noChannels: "履歴なし",
       diagnosticNameLabel: "診断名：",
@@ -532,6 +534,10 @@ const GroupChannelListScreen: React.FC = () => {
       console.log('Consultation status from WebSocket:', status);
       console.log('Full WebSocket data:', data);
       setCurrentConsultationStatus(status);
+
+      // Update ongoing consultation states
+      setHasOngoingPreExamination(status === 'PRE_EXAMINATION_IN_PROGRESS');
+      setHasOngoingMainConsultation(status === 'MAIN_CONSULTATION_IN_PROGRESS');
 
       // Store userSelectMedicalDep if available
       if (data.userSelectMedicalDep && Array.isArray(data.userSelectMedicalDep)) {
@@ -850,11 +856,21 @@ const GroupChannelListScreen: React.FC = () => {
   const renderTabs = () => (
     <View style={styles.tabContainer}>
       <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('preExamination')} disabled={activeTab === 'preExamination'}>
-        <Text style={[styles.tabText, activeTab === 'preExamination' ? styles.tabTextActive : styles.tabTextInactive]}>{currentTexts.preExamination}</Text>
+        <View style={styles.tabButtonContent}>
+          <Text style={[styles.tabText, activeTab === 'preExamination' ? styles.tabTextActive : styles.tabTextInactive]}>{currentTexts.preExamination}</Text>
+          {hasOngoingPreExamination && (
+            <View style={styles.tabRedDot} />
+          )}
+        </View>
         {activeTab === 'preExamination' && <View style={styles.tabUnderline} />}
       </TouchableOpacity>
       <TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('mainConsultation')} disabled={activeTab === 'mainConsultation'}>
-        <Text style={[styles.tabText, activeTab === 'mainConsultation' ? styles.tabTextActive : styles.tabTextInactive]}>{currentTexts.mainConsultation}</Text>
+        <View style={styles.tabButtonContent}>
+          <Text style={[styles.tabText, activeTab === 'mainConsultation' ? styles.tabTextActive : styles.tabTextInactive]}>{currentTexts.mainConsultation}</Text>
+          {hasOngoingMainConsultation && (
+            <View style={styles.tabRedDot} />
+          )}
+        </View>
         {activeTab === 'mainConsultation' && <View style={styles.tabUnderline} />}
       </TouchableOpacity>
     </View>
@@ -912,7 +928,7 @@ const GroupChannelListScreen: React.FC = () => {
                     <Text style={styles.consultationStatusText}>
                       {language === 'ko' ? '예진 진행 중' :
                        language === 'es' ? 'Pre-examen en progreso' :
-                       language === 'jp' ? '事前診察進行中' :
+                       language === 'jp' ? '予診進行中' :
                        'Pre-examination in progress'}
                     </Text>
                   </View>
@@ -1026,7 +1042,7 @@ const GroupChannelListScreen: React.FC = () => {
               {activeTab === 'preExamination'
                 ? (language === 'ko' ? '진행 중인 예진이 없습니다' :
                    language === 'es' ? 'No hay pre-exámenes en progreso' :
-                   language === 'jp' ? '進行中の事前診察はありません' :
+                   language === 'jp' ? '進行中の予診はありません' :
                    'No pre-examinations in progress')
                 : (language === 'ko' ? '진행 중인 진료가 없습니다' :
                    language === 'es' ? 'No hay consultas principales en progreso' :
@@ -1045,22 +1061,22 @@ const GroupChannelListScreen: React.FC = () => {
         onEndReachedThreshold={0.5}
         contentContainerStyle={displayedChannels.length === 0 ? styles.flatListEmptyContainer : styles.flatListContainer}
         ListEmptyComponent={ListEmptyComponent}
-        ListHeaderComponent={displayedChannels.length > 0 ? (
+        ListHeaderComponent={(
           <View style={styles.completedHeader}>
             <Text style={styles.completedHeaderText}>
-              {activeTab === 'preExamination'
-                ? (language === 'ko' ? '완료된 예진' :
-                   language === 'es' ? 'Pre-examen completado' :
-                   language === 'jp' ? '完了した事前診察' :
-                   'Completed Pre-examination')
-                : (language === 'ko' ? '완료된 진료' :
+              {activeTab === 'mainConsultation'
+                ? (language === 'ko' ? '완료된 진료' :
                    language === 'es' ? 'Consulta completada' :
                    language === 'jp' ? '完了した診察' :
-                   'Completed Consultation')}
+                   'Completed Consultation')
+                : (language === 'ko' ? '완료된 예진' :
+                   language === 'es' ? 'Pre-examen completado' :
+                   language === 'jp' ? '完了した予診' :
+                   'Completed Pre-examination')}
             </Text>
             <View style={styles.completedHeaderLine} />
           </View>
-        ) : null}
+        )}
         extraData={{ activeTab, language, translatedLastMessages }}
       />
       {pdfUri && (
@@ -1113,10 +1129,20 @@ const styles = StyleSheet.create({
       zIndex: 1 
     },
     tabButton: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: normalize(15), position: 'relative' },
+    tabButtonContent: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
     tabText: { fontSize: normalize(16), lineHeight: normalize(18), fontFamily: 'Figtree-SemiBold' },
     tabTextActive: { color: '#2E7C9A' },
     tabTextInactive: { color: '#9CABAD' },
     tabUnderline: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, backgroundColor: '#2E7C9A' },
+    tabRedDot: {
+      position: 'absolute',
+      top: -2,
+      right: -15,
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: '#FF0000',
+    },
     listEmptyComponent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: normalize(20), marginTop: normalize(50) },
     disableHistoryIcon: { width: normalize(50), height: normalize(50), marginBottom: normalize(15), opacity: 0.6 },
     emptyText: { fontSize: normalize(17), lineHeight: normalize(22), fontFamily: 'Figtree-Regular', color: '#888888', textAlign: 'center' },

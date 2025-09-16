@@ -28,6 +28,11 @@ const CompletePayment: React.FC = () => {
       wait: '의사 전화가 올 때까지 기다려 주세요',
       ok: '확인',
     },
+    jp: {
+      payComplete: '決済完了しました',
+      wait: '医師とマッチングするまで\nしばらくお待ちください',
+      ok: 'OK',
+    },
   };
 
   const currentTexts = texts[language];

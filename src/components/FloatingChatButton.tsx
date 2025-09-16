@@ -190,8 +190,8 @@ const FloatingChatButton: React.FC<FloatingChatButtonProps> = ({ onPress, visibl
       const texts = {
         en: 'Pre-examination in progress',
         es: 'Pre-examen en progreso',
-        ko: '사전 진료 진행 중',
-        jp: '事前診察進行中'
+        ko: '예진 진행 중',
+        jp: '予診進行中'
       };
       return texts[language] || texts.en;
     } else if (status === 'MAIN_CONSULTATION_WAIT' && medicalDepartment) {

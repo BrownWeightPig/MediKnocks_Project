@@ -6,7 +6,7 @@ import { isMyMessage } from '@sendbird/uikit-utils';
 import { useRootContext } from '../contexts/RootContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import SendingStatus from './SendingStatus';
-import Tts from 'react-native-tts';
+import GoogleTTS from '../services/googleTTS';
 
 type Props = {
   channel: GroupChannel;
@@ -256,6 +256,22 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
   const flatListRef = useRef<FlatList<BaseMessage>>(null);
   const isOutgoing = isMyMessage(message, sdk.currentUser?.userId);
 
+  // Clean up TTS on language change
+  useEffect(() => {
+    return () => {
+      // Stop Google TTS when language changes
+      GoogleTTS.stop().catch(() => {});
+    };
+  }, [language]);
+
+  // Stop TTS when component unmounts (leaving the page)
+  useEffect(() => {
+    return () => {
+      // Clean up Google TTS when leaving the page
+      GoogleTTS.stop().catch(() => {});
+    };
+  }, []);
+
   const updateReadStatus = useCallback(() => {
     if (!isOutgoing) return;
     const unreadCount = channel.getUnreadMemberCount(message);
@@ -359,14 +375,26 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
 
   const messageTime = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  const handleTTS = () => {
+  const handleTTS = async () => {
     if (translatedMessage && !isLoadingTranslation) {
-      switch (language) {
-        case 'ko': Tts.setDefaultLanguage('ko-KR'); break;
-        case 'es': Tts.setDefaultLanguage('es-ES'); break;
-        default: Tts.setDefaultLanguage('en-US'); break;
+      // Stop any currently playing TTS
+      try {
+        await GoogleTTS.stop();
+      } catch (error) {
+        // Ignore error if nothing was playing
       }
-      Tts.speak(translatedMessage);
+
+      // Use Google TTS for all languages
+      try {
+        console.log(`Using Google TTS for ${language}`);
+        await GoogleTTS.speak(translatedMessage, language);
+      } catch (error) {
+        console.error('Google TTS failed:', error);
+        Alert.alert(
+          'TTS Error',
+          'Failed to play text-to-speech. Please check your internet connection.'
+        );
+      }
     } else if (isLoadingTranslation) {
        Alert.alert('Translating...', 'Please wait until translation is complete.');
     } else {
@@ -374,14 +402,15 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
     }
   };
 
+
   return (
     <View style={[styles.messageWrapper, !isFirstMessageOfGroup && styles.messageWithoutProfile]}>
       {!isOutgoing && isFirstMessageOfGroup && (
-        <Image source={{ uri: message.sender?.profileUrl }} style={styles.profileImage} />
+        <Image source={{ uri: (message as any).sender?.profileUrl }} style={styles.profileImage} />
       )}
       <View style={styles.messageContent}>
         {!isOutgoing && isFirstMessageOfGroup && (
-          <Text style={styles.senderName}>{message.sender?.nickname || 'Unknown'}</Text>
+          <Text style={styles.senderName}>{(message as any).sender?.nickname || 'Unknown'}</Text>
         )}
         <View style={[styles.messageRow, isOutgoing ? styles.outgoingMessageRow : styles.incomingMessageRow]}>
           {isOutgoing &&  (

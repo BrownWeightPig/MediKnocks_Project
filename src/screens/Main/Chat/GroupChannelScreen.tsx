@@ -28,6 +28,7 @@ import UserMessageView from '../../../components/UserMessageView';
 import { isSendableMessage } from '../../../libs/utils';
 import { Routes, useAppNavigation } from '../../../libs/navigation';
 import { notificationHandler } from '../../../libs/notifications';
+import WebSocketManager from '../../../services/WebSocketManager';
 import { logger } from '../../../libs/logger';
 import SendInput from '../../../components/SendInput';
 import { UserContext } from '../../../contexts/UserContext';
@@ -104,6 +105,7 @@ const GroupChannelScreen: React.FC = () => {
   const [showCallButton, setShowCallButton] = useState(false);
   const [isLeaveModalVisible, setIsLeaveModalVisible] = useState(false);
   const [isLeaveConfirmModalVisible, setIsLeaveConfirmModalVisible] = useState(false);
+  const [consultationStatus, setConsultationStatus] = useState<string>('');
 
   const API_BASE_URL = `http://${APP_IP}:${APP_PORT}/PreExamChat`;
   const [isMediaModalVisible, setIsMediaModalVisible] = useState(false);
@@ -138,6 +140,7 @@ const GroupChannelScreen: React.FC = () => {
     cancel: 'Cancel',
     end: 'End',
     preExamination: 'Pre-examination',
+    examination: 'Examination',
     responseTime: 'Response time',
     leave: 'Leave',
     error: 'Error',
@@ -151,6 +154,7 @@ const GroupChannelScreen: React.FC = () => {
     cancel: 'Cancelar',
     end: 'Finalizar',
     preExamination: 'Pre-examen',
+    examination: 'Examen',
     responseTime: 'Tiempo de respuesta',
     leave: 'Salir',
     error: 'Error',
@@ -164,6 +168,7 @@ const GroupChannelScreen: React.FC = () => {
     cancel: '취소',
     end: '종료',
     preExamination: '예진',
+    examination: '진료',
     responseTime: '상담 시간',
     leave: '나가기',
     error: '오류',
@@ -177,6 +182,7 @@ const GroupChannelScreen: React.FC = () => {
     cancel: 'キャンセル',
     end: '終了',
     preExamination: '予診',
+    examination: '診察',
     responseTime: '応答時間',
     leave: '退出',
     error: 'エラー',
@@ -185,6 +191,66 @@ const GroupChannelScreen: React.FC = () => {
   }), []);
 
   const currentTexts = useMemo(() => texts[language] || texts.en, [texts, language]);
+
+
+  // Add WebSocket message handler for consultation status
+  useEffect(() => {
+    console.log('[GroupChannelScreen] Setting up WebSocket handler, userEmail:', userInfo?.email);
+    console.log('[GroupChannelScreen] WebSocket connected?', WebSocketManager.isConnected());
+
+    const handleWebSocketMessage = (message: any) => {
+      console.log('[GroupChannelScreen] WebSocket message received:', JSON.stringify(message));
+
+      // Check all possible status fields
+      const status = message.consultationInfo?.status ||
+                     message.status ||
+                     message.data?.status ||
+                     message.data?.consultationInfo?.status;
+
+      if (status) {
+        console.log('[GroupChannelScreen] Found status:', status);
+        setConsultationStatus(status);
+      } else {
+        console.log('[GroupChannelScreen] No status found in message');
+      }
+
+      // Also check userSelectMedicalDep for consultation info
+      if (message.userSelectMedicalDep) {
+        console.log('[GroupChannelScreen] Found userSelectMedicalDep:', message.userSelectMedicalDep);
+      }
+    };
+
+    // Ensure WebSocket is connected
+    if (!WebSocketManager.isConnected() && userInfo?.email) {
+      console.log('[GroupChannelScreen] WebSocket not connected, connecting now...');
+      WebSocketManager.connect(userInfo.email);
+
+      // Wait for connection before sending status request
+      setTimeout(() => {
+        console.log('[GroupChannelScreen] Connection status after connect:', WebSocketManager.isConnected());
+      }, 1000);
+    }
+
+    WebSocketManager.addMessageHandler(handleWebSocketMessage);
+
+    // Request initial status after a small delay to ensure connection
+    if (userInfo?.email) {
+      setTimeout(() => {
+        const statusMessage = {
+          type: 'GET_STATUS',
+          userEmail: userInfo.email
+        };
+        console.log('[GroupChannelScreen] Requesting initial status for:', userInfo.email);
+        console.log('[GroupChannelScreen] WebSocket connected before send?', WebSocketManager.isConnected());
+        WebSocketManager.send(statusMessage);
+      }, 1000);
+    }
+
+    return () => {
+      console.log('[GroupChannelScreen] Removing WebSocket handler');
+      WebSocketManager.removeMessageHandler(handleWebSocketMessage);
+    };
+  }, [userInfo?.email]);
   // Open media modal for image/video viewing
   const openMediaModal = (message: FileMessage) => {
     setSelectedMediaMessage(message);
@@ -558,7 +624,7 @@ const GroupChannelScreen: React.FC = () => {
       headerTitle: () => (
         <View style={{ flexDirection: 'column'}}>
           <Text style={{ fontSize: normalizeFont(20), lineHeight: 24, fontFamily: 'Figtree-SemiBold', color: '#2F3637' }}>
-            {currentTexts.preExamination}
+            {consultationStatus === 'MAIN_CONSULTATION_IN_PROGRESS' ? currentTexts.examination : currentTexts.preExamination}
           </Text>
           {!isFrozen && showCallButton && (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: normalizeHeight(2) }}>
@@ -580,15 +646,17 @@ const GroupChannelScreen: React.FC = () => {
               <Image source={require('../../../assets/Call.png')} style={styles.headerIcon} />
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={() => setIsLeaveModalVisible(true)} style={styles.headerButton}>
-             <Image source={require('../../../assets/LeaveModal.png')} style={[styles.headerIcon, {width: 25, height: 25,}]} />
-          </TouchableOpacity>
+          {consultationStatus !== 'MAIN_CONSULTATION_IN_PROGRESS' && (
+            <TouchableOpacity onPress={() => setIsLeaveModalVisible(true)} style={styles.headerButton}>
+              <Image source={require('../../../assets/LeaveModal.png')} style={[styles.headerIcon, {width: 25, height: 25,}]} />
+            </TouchableOpacity>
+          )}
         </View>
       ),
       headerStyle: headerStyle.container,
       headerTitleAlign: 'left',
     });
-  }, [navigation, responseTimeLabel, isWithinTexasHours, isFrozen, showCallButton, handleInitiateCall]);
+  }, [navigation, responseTimeLabel, isWithinTexasHours, isFrozen, showCallButton, handleInitiateCall, consultationStatus, currentTexts]);
 
   useEffect(() => {
     const backAction = () => {
@@ -751,7 +819,9 @@ const GroupChannelScreen: React.FC = () => {
             rerender();
             setTimeout(() => scrollToBottom(true), 100);
             const hasMessageFromOtherUser = messages.some(msg => msg.sender?.userId !== sdk.currentUser?.userId);
-            if (hasMessageFromOtherUser && userInfo?.email) {
+            // Only fetch pre-exam step if we're still in pre-examination status
+            if (hasMessageFromOtherUser && userInfo?.email &&
+                (consultationStatus === 'PRE_EXAMINATION_IN_PROGRESS' || consultationStatus === 'PRE_EXAMINATION_WAIT' || consultationStatus === '')) {
               const fetchStepAfterReceivingMessage = async () => {
                 try {
                   const payload = { userEmail: userInfo.email, channelUrl };
@@ -765,10 +835,19 @@ const GroupChannelScreen: React.FC = () => {
                     setCurrentStep(-1);
                   }
                 } catch (error) {
-                  logger.error('[Step Fetch on Message] Error:', error);
+                  // Only log error if it's not a 404 (which is expected when pre-exam is completed)
+                  if (axios.isAxiosError(error) && error.response?.status === 404) {
+                    console.log('[Step Fetch] Pre-exam completed, no steps to fetch');
+                    setCurrentStep(-1);
+                  } else {
+                    logger.error('[Step Fetch on Message] Error:', error);
+                  }
                 }
               };
               fetchStepAfterReceivingMessage();
+            } else if (hasMessageFromOtherUser && consultationStatus === 'MAIN_CONSULTATION_IN_PROGRESS') {
+              // Already in main consultation, no pre-exam steps needed
+              setCurrentStep(-1);
             }
           }
         },
@@ -804,7 +883,7 @@ const GroupChannelScreen: React.FC = () => {
       logger.error('[❌ Channel/Collection Main Initialization Failure]:', error);
       setLoading(false);
     }
-  }, [sdk, navigation, userInfo?.email, ratingChecked, scrollToBottom, checkRating, APP_IP]);
+  }, [sdk, navigation, userInfo?.email, ratingChecked, scrollToBottom, checkRating, APP_IP, consultationStatus]);
 
   useEffect(() => {
     return () => {

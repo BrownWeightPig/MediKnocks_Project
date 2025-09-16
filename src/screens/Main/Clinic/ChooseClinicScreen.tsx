@@ -256,6 +256,20 @@ const ChooseClinicScreen = () => {
       setHasPreChannel(false);
       setChannelUrl(null);
       setIsMatchingInProgress(false);
+    } else if (isPreExamInProgress) {
+      console.log('💬 예진 진행 중 - 매칭 화면 표시');
+      setIsMatchingInProgress(true);
+      setHasPreChannel(false);
+      setChannelUrl(channelUrl || null);
+      setIsAwaitingPrePayment(false);
+      setPaymentDueTime(null);
+
+      // Set matching info for pre-examination
+      setMatchingInfo({
+        status: 'PRE_EXAMINATION_IN_PROGRESS',
+        department: 'Pre-examination',
+        estimatedTime: '',
+      });
     } else if (hasPreChannel) {
       console.log('💬 예진 채널이 있음 - 채팅 화면으로 이동');
       setHasPreChannel(true);
@@ -840,6 +854,25 @@ const ChooseClinicScreen = () => {
                     'I_dont_know': require('../../../assets/Active_Idontknow.png'),
                   };
                   
+                  // Check if it's PRE_EXAMINATION_IN_PROGRESS status
+                  if (currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS') {
+                    return (
+                      <>
+                        <Image
+                          source={require('../../../assets/Stethoscope.png')}
+                          style={styles.departmentIcon}
+                          resizeMode="contain"
+                        />
+                        <Text style={[styles.departmentName, { textAlign: 'center' }]}>
+                          {language === 'ko' ? '예진' :
+                           language === 'es' ? 'Pre-examen' :
+                           language === 'jp' ? '予診' :
+                           'Pre-examination'}
+                        </Text>
+                      </>
+                    );
+                  }
+
                   // Use first department if array provided
                   let departmentToShow = '';
                   if (Array.isArray(matchingInfo.department)) {
@@ -849,7 +882,7 @@ const ChooseClinicScreen = () => {
                   } else {
                     departmentToShow = 'I_dont_know';
                   }
-                  
+
                   const departmentKey = departmentToShow.replace(/ /g, '_');
                   const departmentImage = departmentImages[departmentKey] || require('../../../assets/Active_Idontknow.png');
                   
@@ -1024,17 +1057,31 @@ const ChooseClinicScreen = () => {
               </View>
               
               <Text style={styles.matchingTitle}>
-                {language === 'ko' ? '의사와 매칭 중' :
-                 language === 'es' ? 'Emparejando con el doctor' :
-                 language === 'jp' ? '医師とマッチング中' :
-                 'Matching with doctor'}
+                {currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS' ? (
+                  language === 'ko' ? '예진 진행 중' :
+                  language === 'es' ? 'Pre-examen en progreso' :
+                  language === 'jp' ? '予診進行中' :
+                  'Pre-exam in progress'
+                ) : (
+                  language === 'ko' ? '의사와 매칭 중' :
+                  language === 'es' ? 'Emparejando con el doctor' :
+                  language === 'jp' ? '医師とマッチング中' :
+                  'Matching with doctor'
+                )}
               </Text>
-              
+
               <Text style={styles.matchingSubtitle}>
-                {language === 'ko' ? '증상에 맞는 의사를 찾고 있습니다' :
-                 language === 'es' ? 'Buscando un médico que se ajuste a su enfermedad' :
-                 language === 'jp' ? '症状に合った医師を探しています' :
-                 'Looking for a doctor who fits your illness'}
+                {currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS' ? (
+                  language === 'ko' ? '버튼을 눌러 채팅방으로 돌아가세요' :
+                  language === 'es' ? 'Haz clic en el botón para volver a la sala de chat' :
+                  language === 'jp' ? 'ボタンを押してチャットルームに戻る' :
+                  'Click the button to return to the chat room'
+                ) : (
+                  language === 'ko' ? '증상에 맞는 의사를 찾고 있습니다' :
+                  language === 'es' ? 'Buscando un médico que se ajuste a su enfermedad' :
+                  language === 'jp' ? '症状に合った医師を探しています' :
+                  'Looking for a doctor who fits your illness'
+                )}
               </Text>
               
               <Image
@@ -1298,11 +1345,16 @@ const ChooseClinicScreen = () => {
     </SafeAreaView>
     <FloatingChatButton
       visible={(currentConsultationStatus === 'MAIN_CONSULTATION_IN_PROGRESS' && mainConsultationChannelUrl !== null) ||
-               currentConsultationStatus === 'MAIN_CONSULTATION_WAIT'}
+               currentConsultationStatus === 'MAIN_CONSULTATION_WAIT' ||
+               currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS'}
       status={currentConsultationStatus}
       medicalDepartment={matchingInfo.department}
       onPress={() => {
-        if (mainConsultationChannelUrl) {
+        if (currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS' && channelUrl) {
+          navigation.navigate(Routes.GroupChannel, {
+            channelUrl: channelUrl,
+          });
+        } else if (mainConsultationChannelUrl) {
           navigation.navigate(Routes.GroupChannel, {
             channelUrl: mainConsultationChannelUrl,
           });
@@ -1648,6 +1700,7 @@ const styles = StyleSheet.create({
   loadingIcon: {
     width: normalize(100),
     height: normalizeHeight(100),
+    marginTop: normalizeHeight(-20),
   },
   languageModalContainer: {
     flex: 1,
