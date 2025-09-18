@@ -2,7 +2,6 @@ import { FileMessage } from '@sendbird/chat/message';
 import { getFileType, isMyMessage } from '@sendbird/uikit-utils';
 import React, { useState, useEffect, useRef } from 'react';
 import { GroupChannel } from '@sendbird/chat/groupChannel';
-// ⭐️ [수정] ActivityIndicator를 import 합니다.
 import { View, Text, StyleSheet, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRootContext } from '../contexts/RootContext';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -10,30 +9,37 @@ import SendingStatus from './SendingStatus';
 import { Routes, useAppNavigation } from '../libs/navigation';
 import Video from 'react-native-video';
 
-// Translation object
 const translations = {
   en: {
     payNow: 'Pay now',
     previousInfoTitle: 'Your Previous Information',
     previousInfoSubtitle: 'You have previously entered information Tap to review',
+    prescriptionTitle: 'Prescription',
+    prescriptionSubtitle: 'View your prescription document',
     unknownFile: 'Unknown File',
   },
   es: {
     payNow: 'Pagar ahora',
     previousInfoTitle: 'Tu Información Anterior',
     previousInfoSubtitle: 'Has ingresado información anteriormente. Toca para revisar',
+    prescriptionTitle: 'Receta médica',
+    prescriptionSubtitle: 'Ver tu documento de receta médica',
     unknownFile: 'Archivo Desconocido',
   },
   ko: {
     payNow: '지금 결제하기',
     previousInfoTitle: '이전 정보',
     previousInfoSubtitle: '이전에 입력한 정보가 있습니다. 확인하려면 탭하세요',
+    prescriptionTitle: '처방전',
+    prescriptionSubtitle: '처방전 문서를 확인하세요',
     unknownFile: '알 수 없는 파일',
   },
   jp: {
     payNow: '今すぐ支払う',
     previousInfoTitle: '以前の情報',
     previousInfoSubtitle: '以前に入力した情報があります。確認するにはタップしてください',
+    prescriptionTitle: '処方箋',
+    prescriptionSubtitle: '処方箋を確認してください',
     unknownFile: '不明なファイル',
   },
 };
@@ -70,8 +76,13 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
   const { sdk } = useRootContext();
   const { language } = useLanguage();
   const t = translations[language];
-  
+
   const isOutgoing = isMyMessage(message, sdk.currentUser?.userId);
+
+  // Debug log to see all incoming file messages
+  if (!isOutgoing && message.name) {
+    console.log('[FileMessageView] Incoming message with name:', message.name, 'url:', message.url, 'type:', message.type);
+  }
   const [imagePreviewSize, setImagePreviewSize] = useState<{ width: number; height: number }>({ width: 230, height: 230 });
   const { navigation } = useAppNavigation<Routes.GroupChannel>();
   
@@ -131,6 +142,64 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
               <Image
                   source={require('../assets/StartArrow.png')}
                   style={styles.previousInfoArrowIcon}
+                  resizeMode="contain"
+              />
+          </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // Handle prescription button
+  if (!isOutgoing && message.name === 'prescription_btn') {
+    return (
+      <View style={styles.paymentWrapperSpecialButtons}>
+          <TouchableOpacity
+              style={styles.prescriptionContainer}
+              onPress={() => onPress(message)}
+          >
+              <View style={styles.prescriptionIconContainer}>
+                  <Image
+                      source={require('../assets/History.png')}
+                      style={styles.prescriptionIconImage}
+                      resizeMode="contain"
+                  />
+              </View>
+              <View style={styles.prescriptionTextContent}>
+                  <Text style={styles.prescriptionTitle}>{t.prescriptionTitle}</Text>
+                  <Text style={styles.prescriptionSubtitle}>{t.prescriptionSubtitle}</Text>
+              </View>
+              <Image
+                  source={require('../assets/StartArrow.png')}
+                  style={styles.prescriptionArrowIcon}
+                  resizeMode="contain"
+              />
+          </TouchableOpacity>
+      </View>
+    );
+  }
+
+  // Handle prescription PDF files (files starting with prescription_)
+  if (!isOutgoing && message.name && message.name.startsWith('prescription_') && message.type === 'application/pdf') {
+    return (
+      <View style={styles.paymentWrapperSpecialButtons}>
+          <TouchableOpacity
+              style={styles.prescriptionContainer}
+              onPress={() => onPress(message)}
+          >
+              <View style={styles.prescriptionIconContainer}>
+                  <Image
+                      source={require('../assets/Disable_History.png')}
+                      style={styles.prescriptionIconImage}
+                      resizeMode="contain"
+                  />
+              </View>
+              <View style={styles.prescriptionTextContent}>
+                  <Text style={styles.prescriptionTitle}>{t.prescriptionTitle}</Text>
+                  <Text style={styles.prescriptionSubtitle}>{t.prescriptionSubtitle}</Text>
+              </View>
+              <Image
+                  source={require('../assets/StartArrow.png')}
+                  style={styles.prescriptionArrowIcon}
                   resizeMode="contain"
               />
           </TouchableOpacity>
@@ -390,9 +459,10 @@ const styles = StyleSheet.create({
     },
     paymentWrapperSpecialButtons: {
         flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
         marginHorizontal: 1,
         marginVertical: 2,
-        marginLeft: 43,
         marginTop: -8,
         marginBottom: 6,
     },
@@ -464,6 +534,66 @@ const styles = StyleSheet.create({
         color: '#01B6CD',
     },
     previousInfoArrowIcon: {
+        width: 18,
+        height: 18,
+        tintColor: '#01B6CD',
+        marginLeft: 10,
+    },
+    prescriptionContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 3,
+        borderColor: '#01B6CD',
+        borderRadius: 10,
+        paddingVertical: 12,
+        paddingHorizontal: 15,
+        width: '90%',
+        maxWidth: 350,
+        elevation: 1,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 1,
+    },
+    prescriptionIconContainer: {
+        width: 35,
+        height: 35,
+        borderRadius: 20,
+        backgroundColor: '#01B6CD',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
+    prescriptionIconImage: {
+        width: 20,
+        height: 20,
+        tintColor: '#FFFFFF',
+    },
+    prescriptionIcon: {
+        width: 28,
+        height: 28,
+        marginRight: 12,
+        tintColor: '#01B6CD',
+    },
+    prescriptionTextContent: {
+        flex: 1,
+        flexDirection: 'column',
+    },
+    prescriptionTitle: {
+        fontSize: 16,
+        lineHeight: 20,
+        fontFamily: 'Figtree-SemiBold',
+        color: '#01B6CD',
+        marginBottom: 2,
+    },
+    prescriptionSubtitle: {
+        fontSize: 12,
+        lineHeight: 16,
+        fontFamily: 'Figtree-Regular',
+        color: '#01B6CD',
+    },
+    prescriptionArrowIcon: {
         width: 18,
         height: 18,
         tintColor: '#01B6CD',

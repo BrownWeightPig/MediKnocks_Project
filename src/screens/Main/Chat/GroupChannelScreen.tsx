@@ -46,7 +46,7 @@ import StepMessage from '../../../components/StepProcess/StepMessage';
 import { SendInputHandle } from '../../../components/SendInput';
 import PreviousInfoModal from '../../../components/PreviousInfoModal';
 import Video from 'react-native-video';
-import ImageZoom from 'react-native-image-pan-zoom';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const isVideoType = (type?: string): boolean => {
     if (!type) return false;
@@ -106,6 +106,7 @@ const GroupChannelScreen: React.FC = () => {
   const [isLeaveModalVisible, setIsLeaveModalVisible] = useState(false);
   const [isLeaveConfirmModalVisible, setIsLeaveConfirmModalVisible] = useState(false);
   const [consultationStatus, setConsultationStatus] = useState<string>('');
+  const [prescriptionData, setPrescriptionData] = useState<any>(null);
 
   const API_BASE_URL = `http://${APP_IP}:${APP_PORT}/PreExamChat`;
   const [isMediaModalVisible, setIsMediaModalVisible] = useState(false);
@@ -193,6 +194,29 @@ const GroupChannelScreen: React.FC = () => {
   const currentTexts = useMemo(() => texts[language] || texts.en, [texts, language]);
 
 
+  // Load prescription data from AsyncStorage
+  useEffect(() => {
+    const loadPrescriptionData = async () => {
+      if (params?.channelUrl) {
+        try {
+          const key = `EndList_${params.channelUrl}`;
+          console.log('[Prescription] Loading prescription data for key:', key);
+          const storedData = await AsyncStorage.getItem(key);
+          if (storedData) {
+            const parsedData = JSON.parse(storedData);
+            console.log('[Prescription] Loaded prescription data from AsyncStorage:', parsedData);
+            setPrescriptionData(parsedData);
+          } else {
+            console.log('[Prescription] No prescription data found in AsyncStorage for key:', key);
+          }
+        } catch (error) {
+          console.error('[Prescription] Error loading prescription data from AsyncStorage:', error);
+        }
+      }
+    };
+    loadPrescriptionData();
+  }, [params?.channelUrl]);
+
   // Add WebSocket message handler for consultation status
   useEffect(() => {
     console.log('[GroupChannelScreen] Setting up WebSocket handler, userEmail:', userInfo?.email);
@@ -217,6 +241,19 @@ const GroupChannelScreen: React.FC = () => {
       // Also check userSelectMedicalDep for consultation info
       if (message.userSelectMedicalDep) {
         console.log('[GroupChannelScreen] Found userSelectMedicalDep:', message.userSelectMedicalDep);
+      }
+
+      // Check for prescription data in WebSocket message
+      if (message.prescription || message.data?.prescription) {
+        const newPrescriptionData = message.prescription || message.data?.prescription;
+        console.log('[GroupChannelScreen] Found prescription in WebSocket:', newPrescriptionData);
+        setPrescriptionData(newPrescriptionData);
+
+        // Also save to AsyncStorage
+        if (params?.channelUrl) {
+          AsyncStorage.setItem(`EndList_${params.channelUrl}`, JSON.stringify(newPrescriptionData))
+            .catch(err => console.error('Error saving prescription to AsyncStorage:', err));
+        }
       }
     };
 
@@ -277,7 +314,27 @@ const GroupChannelScreen: React.FC = () => {
   }
   // Handle file message press - open media modal or PDF viewer
   const handleFileMessagePress = (message: FileMessage) => {
-    if (isImageType(message.type) || isVideoType(message.type)) {
+    // Handle prescription button click
+    if (message.name === 'prescription_btn') {
+      console.log('[handleFileMessagePress] Prescription button clicked, prescriptionData:', prescriptionData);
+
+      if (prescriptionData && prescriptionData.prescription && prescriptionData.prescription.length > 0) {
+        // prescription is an array of objects, get the prescription URL from the first object
+        const prescriptionObj = prescriptionData.prescription[0];
+        const prescriptionUrl = prescriptionObj.prescription || prescriptionObj.url;
+
+        console.log('[handleFileMessagePress] Prescription URL:', prescriptionUrl);
+
+        if (prescriptionUrl) {
+          setPdfUri(prescriptionUrl);
+          setShowPdf(true);
+        } else {
+          Alert.alert('No Prescription', 'No prescription file URL is available.');
+        }
+      } else {
+        Alert.alert('No Prescription', 'No prescription data is available.');
+      }
+    } else if (isImageType(message.type) || isVideoType(message.type)) {
       openMediaModal(message);
     } else if (message.type === 'application/pdf') {
       setPdfUri(message.url);
@@ -974,28 +1031,67 @@ const GroupChannelScreen: React.FC = () => {
 
     const isLastMessage = item.messageId === state?.channel?.lastMessage?.messageId;
 
+    // Check if this is the prescription button position (after the last message and prescription exists)
+    // Simplified condition: just check if prescription data exists
+    const shouldShowPrescriptionButton = index === extendedMessages.length - 1 &&
+                                        prescriptionData &&
+                                        prescriptionData.prescription &&
+                                        prescriptionData.prescription.length > 0;
+
+    // Debug log for prescription button
+    if (index === extendedMessages.length - 1) {
+      console.log('[Prescription Button] Check conditions:', {
+        isLastMessage: index === extendedMessages.length - 1,
+        hasPrescriptionData: !!prescriptionData,
+        prescriptionLength: prescriptionData?.prescription?.length,
+        consultationStatus,
+        isFrozen,
+        shouldShow: shouldShowPrescriptionButton
+      });
+    }
+
     return (
       <View key={item.messageId.toString()}>
         {showDateSeparator && <View style={styles.dateSeparatorContainer}><Text style={styles.dateSeparatorText}>{format(new Date(item.createdAt), 'dd MMM')}</Text></View>}
         {item.isAdminMessage?.() && state?.channel && <AdminMessageView channel={state.channel} message={item as any} />}
         {item.isFileMessage?.() && state?.channel && (
-          <FileMessageView 
-            channel={state.channel} 
-            message={item as FileMessage} 
+          <FileMessageView
+            channel={state.channel}
+            message={item as FileMessage}
             onPress={handleFileMessagePress}
-            onPressPreviousInfoButton={handleOpenPreviousInfoModal} 
-            isFirstMessageOfGroup={isFirstMessageOfGroup} 
+            onPressPreviousInfoButton={handleOpenPreviousInfoModal}
+            isFirstMessageOfGroup={isFirstMessageOfGroup}
             paymentDueDate={params?.paymentDueTime}
             isLastMessage={isLastMessage}
           />
         )}
         {item.isUserMessage?.() && state?.channel && (
-            <UserMessageView 
-                channel={state.channel} 
-                message={item as UserMessage} 
+            <UserMessageView
+                channel={state.channel}
+                message={item as UserMessage}
                 isFirstMessageOfGroup={isFirstMessageOfGroup}
                 isLastMessage={isLastMessage}
              />
+        )}
+        {shouldShowPrescriptionButton && state?.channel && (
+          <FileMessageView
+            channel={state.channel}
+            message={{
+              messageId: -999,
+              name: 'prescription_btn',
+              url: '',
+              type: '',
+              size: 0,
+              sender: { userId: 'system' },
+              createdAt: Date.now(),
+              isFileMessage: () => true,
+            } as any}
+            onPress={handleFileMessagePress}
+            onPressPreviousInfoButton={handleOpenPreviousInfoModal}
+            isFirstMessageOfGroup={false}
+            paymentDueDate={params?.paymentDueTime}
+            isLastMessage={false}
+          />
         )}
       </View>
     );
@@ -1224,24 +1320,11 @@ const GroupChannelScreen: React.FC = () => {
             <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={closeMediaModal} />
 
             {isImageType(selectedMediaMessage.type) && (
-                <ImageZoom
-                    cropWidth={Dimensions.get('window').width}
-                    cropHeight={Dimensions.get('window').height}
-                    imageWidth={Dimensions.get('window').width}
-                    imageHeight={Dimensions.get('window').height}
-                    enableSwipeDown={true}
-                    onSwipeDown={closeMediaModal}
-                    enableCenterFocus={false}
-                    maxOverflow={0}
-                    minScale={1}
-                    maxScale={3}
-                >
-                    <Image 
-                        source={{ uri: selectedMediaMessage.url }} 
-                        style={styles.fullScreenMedia} 
-                        resizeMode="contain" 
-                    />
-                </ImageZoom>
+                <Image
+                    source={{ uri: selectedMediaMessage.url }}
+                    style={styles.fullScreenMedia}
+                    resizeMode="contain"
+                />
             )}
 
             {isVideoType(selectedMediaMessage.type) && (

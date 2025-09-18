@@ -23,7 +23,8 @@ import {
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { useLanguage } from "../../../contexts/LanguageContext";
 import { useUserContext } from "../../../contexts/UserContext";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { useFocusEffect } from "@react-navigation/native";
+import { useAppNavigation, Routes } from "../../../libs/navigation";
 import axios from "axios";
 import { APP_IP, APP_PORT } from "../../../../App";
 
@@ -47,9 +48,9 @@ interface PaymentMethod {
 
 const StripePaymentScreen: React.FC = () => {
   const { language } = useLanguage();
-  const { createPaymentMethod, initPaymentSheet, presentPaymentSheet } = useStripe();
+  const { createPaymentMethod } = useStripe();
   const { userInfo, setUserInfo } = useUserContext();
-  const navigation = useNavigation();
+  const { navigation } = useAppNavigation();
 
   const [loading, setLoading] = useState(false);
   const [cardDetails, setCardDetails] = useState<CardFieldInput.Details>();
@@ -58,7 +59,6 @@ const StripePaymentScreen: React.FC = () => {
   const [showAddCard, setShowAddCard] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [customerId, setCustomerId] = useState<string | null>((userInfo as any).stripeCustomerId || null);
-  const [testPaymentLoading, setTestPaymentLoading] = useState(false);
 
   // Hardware back button handler for Android
   useFocusEffect(
@@ -76,86 +76,6 @@ const StripePaymentScreen: React.FC = () => {
     }, [navigation])
   );
 
-  // Handle test escrow payment with $5 hold
-  const handleTestEscrowPayment = async () => {
-    setTestPaymentLoading(true);
-    try {
-      const response = await axios.post(
-        `http://${APP_IP}:${APP_PORT}/PaymentSave/create-escrow-payment`,
-        {
-          email: userInfo.email,
-          amount: 500,
-        },
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.data) {
-        throw new Error("No response from server");
-      }
-
-      const { paymentIntent, ephemeralKey, customerId: responseCustomerId, paymentIntentId } = response.data;
-
-      if (responseCustomerId && responseCustomerId !== customerId) {
-        setCustomerId(responseCustomerId);
-        setUserInfo(prev => ({ ...prev, stripeCustomerId: responseCustomerId }));
-      }
-
-      const { error: initError } = await initPaymentSheet({
-        customerId: responseCustomerId || customerId,
-        customerEphemeralKeySecret: ephemeralKey,
-        paymentIntentClientSecret: paymentIntent,
-        merchantDisplayName: "MediKnocks",
-        googlePay: { merchantCountryCode: "US" },
-        applePay: { merchantCountryCode: "US" },
-        style: "automatic",
-        returnURL: "MediKnocks://stripe-redirect",
-      });
-
-      if (initError) {
-        throw new Error(initError.message);
-      }
-
-      const { error: presentError } = await presentPaymentSheet();
-
-      if (presentError) {
-        if (presentError.code !== "Canceled") {
-          throw new Error(presentError.message);
-        }
-      } else {
-        Alert.alert(
-          language === "en" ? "Success" : "성공",
-          language === "en"
-            ? "$5.00 has been placed on hold. The amount will be captured when the server approves the payment."
-            : "5달러가 홀드되었습니다. 서버가 결제를 승인하면 실제로 결제됩니다.",
-          [
-            {
-              text: "OK",
-              onPress: async () => {
-                await fetchSavedCards();
-              },
-            },
-          ]
-        );
-
-        console.log("Payment Intent ID for capture:", paymentIntentId);
-      }
-    } catch (error: any) {
-      console.error("Test escrow payment error:", error);
-      Alert.alert(
-        language === "en" ? "Error" : "오류",
-        error.message ||
-          (language === "en"
-            ? "Failed to process test payment"
-            : "테스트 결제 처리에 실패했습니다")
-      );
-    } finally {
-      setTestPaymentLoading(false);
-    }
-  };
 
 
   // Create and save new payment method
@@ -423,18 +343,6 @@ const StripePaymentScreen: React.FC = () => {
     fetchSavedCards();
   }, [fetchSavedCards, customerId]);
 
-  const getCardBrandIcon = (brand: string) => {
-    switch (brand.toLowerCase()) {
-      case "visa":
-        return "💳";
-      case "mastercard":
-        return "💳";
-      case "amex":
-        return "💳";
-      default:
-        return "💳";
-    }
-  };
 
 
   const renderCard = ({ item }: { item: PaymentMethod }) => (
@@ -442,9 +350,15 @@ const StripePaymentScreen: React.FC = () => {
       <View style={styles.cardInfo}>
         {item.card && (
           <>
-            <Text style={styles.cardBrand}>
-              {getCardBrandIcon(item.card.brand)} {item.card.brand.toUpperCase()}
-            </Text>
+            <View style={styles.cardBrandRow}>
+              <Image
+                source={require('../../../assets/CardIcon.png')}
+                style={styles.cardIcon}
+              />
+              <Text style={styles.cardBrand}>
+                {item.card.brand.toUpperCase()}
+              </Text>
+            </View>
             <Text style={styles.cardNumber}>•••• {item.card.last4}</Text>
             <Text style={styles.cardExpiry}>
               {String(item.card.exp_month).padStart(2, '0')}/{item.card.exp_year}
@@ -453,11 +367,6 @@ const StripePaymentScreen: React.FC = () => {
         )}
       </View>
       <View style={styles.cardActions}>
-        {item.is_default && (
-          <Text style={styles.defaultBadge}>
-            {language === "en" ? "Default" : "기본"}
-          </Text>
-        )}
         {!item.is_default && (
           <TouchableOpacity
             style={styles.setDefaultButton}
@@ -472,7 +381,7 @@ const StripePaymentScreen: React.FC = () => {
           style={styles.deleteButton}
           onPress={() => handleDeleteCard(item.id)}
         >
-          <Text style={styles.deleteButtonText}>✕</Text>
+          <Text style={styles.deleteButtonText}>Delete</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -494,8 +403,6 @@ const StripePaymentScreen: React.FC = () => {
       noCards: "No saved payment methods",
       addNewCard: "Add New Payment Method",
       cancel: "Cancel",
-      testEscrowPayment: "Test $5 Escrow Payment",
-      testPaymentDescription: "This will place a $5 hold on your card (escrow)",
     },
     kr: {
       title: "결제 정보",
@@ -511,8 +418,6 @@ const StripePaymentScreen: React.FC = () => {
       noCards: "저장된 결제 수단이 없습니다",
       addNewCard: "새 결제 수단 추가",
       cancel: "취소",
-      testEscrowPayment: "5달러 에스크로 테스트",
-      testPaymentDescription: "카드에 5달러를 홀드합니다 (에스크로)",
     },
   };
 
@@ -520,19 +425,19 @@ const StripePaymentScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container}>
-      <KeyboardAwareScrollView
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#01B6CD"
-          />
-        }
-      >
-
-        <View style={styles.content}>
+      <View style={styles.mainContainer}>
+        <KeyboardAwareScrollView
+          contentContainerStyle={styles.scrollContainer}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor="#01B6CD"
+            />
+          }
+        >
+          <View style={styles.content}>
           {loadingCards && !refreshing ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#01B6CD" />
@@ -543,54 +448,28 @@ const StripePaymentScreen: React.FC = () => {
           ) : (
             <>
 
-              <View style={styles.section}>
-                <Text style={styles.sectionTitle}>
-                  {currentTexts.savedCards}
-                </Text>
-                {savedCards.length > 0 ? (
+              {savedCards.length > 0 ? (
+                <View style={styles.section}>
                   <FlatList
                     data={savedCards}
                     renderItem={renderCard}
                     keyExtractor={(item) => item.id}
                     scrollEnabled={false}
                   />
-                ) : (
+                </View>
+              ) : (
+                <View style={styles.noCardsContainer}>
+                  <Image
+                    source={require('../../../assets/NoPaymentIcon.png')}
+                    style={styles.noPaymentIcon}
+                  />
                   <Text style={styles.noCardsText}>
                     {currentTexts.noCards}
                   </Text>
-                )}
-              </View>
+                </View>
+              )}
 
-              <View style={styles.testPaymentSection}>
-                <Text style={styles.testPaymentDescription}>
-                  {currentTexts.testPaymentDescription}
-                </Text>
-                <TouchableOpacity
-                  style={[
-                    styles.testPaymentButton,
-                    testPaymentLoading && styles.testPaymentButtonDisabled,
-                  ]}
-                  onPress={handleTestEscrowPayment}
-                  disabled={testPaymentLoading}
-                >
-                  {testPaymentLoading ? (
-                    <ActivityIndicator color="white" />
-                  ) : (
-                    <Text style={styles.testPaymentButtonText}>
-                      {currentTexts.testEscrowPayment}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-
-              {!showAddCard ? (
-                <TouchableOpacity
-                  style={styles.addCardButton}
-                  onPress={() => setShowAddCard(true)}
-                >
-                  <Text style={styles.addCardButtonText}>+ {currentTexts.addNewCard}</Text>
-                </TouchableOpacity>
-              ) : (
+              {showAddCard && (
                 <View style={styles.addCardSection}>
                   <View style={styles.addCardHeader}>
                     <Text style={styles.subtitle}>
@@ -649,6 +528,16 @@ const StripePaymentScreen: React.FC = () => {
           )}
         </View>
       </KeyboardAwareScrollView>
+
+      {!showAddCard && (
+        <TouchableOpacity
+          style={styles.addCardButton}
+          onPress={() => navigation.navigate(Routes.AddPaymentMethod)}
+        >
+          <Text style={styles.addCardButtonText}>+ Add Payment Method</Text>
+        </TouchableOpacity>
+      )}
+      </View>
     </SafeAreaView>
   );
 };
@@ -656,12 +545,16 @@ const StripePaymentScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F5F5",
+    backgroundColor: "#F1F9FC",
+  },
+  mainContainer: {
+    flex: 1,
   },
   scrollContainer: {
     flexGrow: 1,
   },
   content: {
+    flex: 1,
     padding: 20,
   },
   subtitle: {
@@ -744,15 +637,25 @@ const styles = StyleSheet.create({
   cardInfo: {
     flex: 1,
   },
-  cardBrand: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#333",
+  cardBrandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: 4,
   },
+  cardIcon: {
+    width: 24,
+    height: 24,
+    marginRight: 8,
+  },
+  cardBrand: {
+    fontSize: 16,
+    fontFamily: 'Figtree-Regular',
+    color: "#2F3637",
+  },
   cardNumber: {
-    fontSize: 14,
-    color: "#666",
+    fontSize: 16,
+    fontFamily: 'Figtree-Regular',
+    color: "#2F3637",
     marginBottom: 2,
   },
   cardExpiry: {
@@ -783,32 +686,56 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   deleteButton: {
-    padding: 8,
+    width: 50,
+    height: 30,
+    borderWidth: 1,
+    borderColor: '#D9D9D9',
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   deleteButtonText: {
-    color: "#FF3B30",
-    fontSize: 18,
-    fontWeight: "600",
+    color: "#839699",
+    fontSize: 11,
+    fontFamily: 'Figtree-Regular',
+  },
+  noCardsContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  noPaymentIcon: {
+    width: 57,
+    height: 57,
+    marginBottom: 20,
   },
   noCardsText: {
     textAlign: "center",
     color: "#999",
-    fontSize: 14,
-    marginVertical: 20,
+    fontSize: 16,
+    fontFamily: "Figtree-Regular",
   },
   addCardButton: {
-    borderWidth: 2,
-    borderColor: "#01B6CD",
-    borderStyle: "dashed",
+    backgroundColor: "#01B6CD",
     borderRadius: 12,
     padding: 16,
     alignItems: "center",
-    marginTop: 20,
+    marginHorizontal: 20,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
   addCardButtonText: {
-    color: "#01B6CD",
-    fontSize: 16,
-    fontWeight: "600",
+    color: "#FFFFFF",
+    fontSize: 20,
+    fontFamily: "Figtree-Regular",
   },
   addCardSection: {
     marginTop: 20,
@@ -834,43 +761,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     fontSize: 16,
     color: "#666",
-  },
-  testPaymentSection: {
-    marginTop: 20,
-    marginBottom: 20,
-    backgroundColor: "#FFF9E6",
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#FFD700",
-  },
-  testPaymentDescription: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 12,
-    textAlign: "center",
-  },
-  testPaymentButton: {
-    backgroundColor: "#FF9500",
-    borderRadius: 25,
-    padding: 16,
-    alignItems: "center",
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  testPaymentButtonDisabled: {
-    backgroundColor: "#FFB84D",
-  },
-  testPaymentButtonText: {
-    color: "white",
-    fontSize: 16,
-    fontWeight: "600",
   },
 });
 

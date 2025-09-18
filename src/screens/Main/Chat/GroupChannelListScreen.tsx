@@ -31,6 +31,7 @@ import { FileMessage, UserMessage, AdminMessage, BaseMessage } from '@sendbird/c
 import { APP_IP, APP_PORT, SENDBIRD_API_TOKEN } from '../../../../App';
 import { useFocusEffect } from '@react-navigation/native';
 import { UserContext } from '../../../contexts/UserContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 dayjs.extend(isToday);
 
@@ -337,6 +338,15 @@ const GroupChannelListScreen: React.FC = () => {
                 prescription: item.prescription,
                 prescriptionLength: item.prescription?.length
               });
+
+              // Store prescription data in AsyncStorage for GroupChannelScreen
+              if (item.prescription && item.prescription.length > 0) {
+                AsyncStorage.setItem(`EndList_${item.dr_channelUrl}`, JSON.stringify({
+                  userDisease: item.userDisease,
+                  prescription: item.prescription,
+                  prescriptionLength: item.prescription.length
+                })).catch(err => console.error('Error saving EndList to AsyncStorage:', err));
+              }
             }
           });
           setEndListData(endDataMap);
@@ -367,8 +377,10 @@ const GroupChannelListScreen: React.FC = () => {
     const lastMsg = channel.lastMessage as UserMessage | AdminMessage | FileMessage | null;
     const channelUrl = channel.url;
 
-    if (!lastMsg || !lastMsg.messageId || !(lastMsg.isUserMessage() || lastMsg.isAdminMessage()) || !lastMsg.message) {
-      setTranslatedLastMessages(prev => ({ ...prev, [channelUrl]: { text: lastMsg?.message || null, isLoading: false, error: null, sourceLang: 'en' } }));
+    const messageText = lastMsg && 'message' in lastMsg ? (lastMsg as UserMessage | AdminMessage).message : null;
+
+    if (!lastMsg || !lastMsg.messageId || !(lastMsg.isUserMessage() || lastMsg.isAdminMessage()) || !messageText) {
+      setTranslatedLastMessages(prev => ({ ...prev, [channelUrl]: { text: messageText || null, isLoading: false, error: null, sourceLang: 'en' } }));
       return;
     }
 
@@ -444,7 +456,7 @@ const GroupChannelListScreen: React.FC = () => {
     const col = sdk.groupChannel.createGroupChannelCollection({ order: GroupChannelListOrder.LATEST_LAST_MESSAGE, limit: 20 });
 
     // Process channels by fetching data and translating messages
-    const processChannels = (channels: GroupChannel[], isInitialLoad: boolean = false) => {
+    const processChannels = (channels: GroupChannel[]) => {
         const channelsToFetchDataFor = channels.filter(ch => !channelData[ch.url]);
         if (channelsToFetchDataFor.length > 0) {
             Promise.all(channelsToFetchDataFor.map(ch => fetchChannelData(ch.url)))
@@ -468,8 +480,8 @@ const GroupChannelListScreen: React.FC = () => {
 
     // Handle channel collection events for real-time updates
     const collectionHandler = {
-      onChannelsAdded: (_context: any, channels: GroupChannel[]) => processChannels(channels),
-      onChannelsUpdated: (_context: any, channels: GroupChannel[]) => processChannels(channels, true),
+      onChannelsAdded: (_context: any, channels: any[]) => processChannels(channels as GroupChannel[]),
+      onChannelsUpdated: (_context: any, channels: any[]) => processChannels(channels as GroupChannel[]),
       onChannelsDeleted: (_context: any, channelUrls: string[]) => {
         setChannelData(prev => { const next = { ...prev }; channelUrls.forEach(url => delete next[url]); return next; });
         setTranslatedLastMessages(prev => { const next = { ...prev }; channelUrls.forEach(url => delete next[url]); return next; });
@@ -732,17 +744,34 @@ const GroupChannelListScreen: React.FC = () => {
 
     // Handle prescription PDF download - using EndList prescription data
     const handleDownload = () => {
+      console.log('[Prescription] handleDownload called for channel:', item.url);
       // Get prescription from endListData
       const endData = endListData[item.url];
+      console.log('[Prescription] endData:', endData);
 
       // prescription is an array from EndList
       if (endData?.prescription && Array.isArray(endData.prescription) && endData.prescription.length > 0) {
-        const prescriptionUrl = endData.prescription[0];
+        // Get the first prescription object
+        const prescriptionObj = endData.prescription[0];
+        console.log('[Prescription] prescriptionObj:', prescriptionObj);
+
+        // Handle both string and object types
+        let prescriptionUrl;
+        if (typeof prescriptionObj === 'string') {
+          prescriptionUrl = prescriptionObj;
+        } else if (prescriptionObj && typeof prescriptionObj === 'object') {
+          // The prescription URL is in the 'prescription' field of the object
+          prescriptionUrl = prescriptionObj.prescription || prescriptionObj.url;
+        }
+
+        console.log('[Prescription] prescriptionUrl:', prescriptionUrl);
+
         if (prescriptionUrl && typeof prescriptionUrl === 'string' && prescriptionUrl.trim()) {
           let pdfUrl = prescriptionUrl.trim();
           if (pdfUrl.startsWith('/pdfUploads/')) {
             pdfUrl = `http://${APP_IP}:${APP_PORT}${pdfUrl}`;
           }
+          console.log('[Prescription] Opening PDF URL:', pdfUrl);
           setPdfUri(pdfUrl);
           setShowPdf(true);
         } else {
@@ -756,6 +785,7 @@ const GroupChannelListScreen: React.FC = () => {
           if (prescriptionUrl.startsWith('/pdfUploads/')) {
             pdfUrl = `http://${APP_IP}:${APP_PORT}${prescriptionUrl}`;
           }
+          console.log('[Prescription] Opening PDF URL:', pdfUrl);
           setPdfUri(pdfUrl);
           setShowPdf(true);
         } else {
@@ -765,6 +795,9 @@ const GroupChannelListScreen: React.FC = () => {
     };
 
     if (activeTab === 'mainConsultation') {
+      // Get endData for this channel
+      const endData = endListData[item.url];
+
       // Main consultation layout with buttons - no overall press action
       return (
         <View style={styles.channelContainer}>
@@ -791,8 +824,18 @@ const GroupChannelListScreen: React.FC = () => {
                 <Image source={require('../../../assets/ChatHistoryIcon.png')} style={styles.chatHistoryIcon} />
                 <Text style={styles.chatHistoryButtonText}>Chat History</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.prescriptionButton} onPress={handleDownload}>
-                <Text style={styles.prescriptionButtonText}>Prescription</Text>
+              <TouchableOpacity
+                style={[
+                  styles.prescriptionButton,
+                  (!endData?.prescription || endData.prescription.length === 0) && styles.prescriptionButtonDisabled
+                ]}
+                onPress={handleDownload}
+                disabled={!endData?.prescription || endData.prescription.length === 0}
+              >
+                <Text style={[
+                  styles.prescriptionButtonText,
+                  (!endData?.prescription || endData.prescription.length === 0) && styles.prescriptionButtonTextDisabled
+                ]}>Prescription</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1326,6 +1369,14 @@ const styles = StyleSheet.create({
       color: '#374151',
       fontSize: normalize(13),
       fontFamily: 'Figtree-Regular',
+    },
+    prescriptionButtonDisabled: {
+      backgroundColor: '#E5E7EB',
+      borderColor: '#D1D5DB',
+      opacity: 0.6,
+    },
+    prescriptionButtonTextDisabled: {
+      color: '#9CA3AF',
     },
 });
 

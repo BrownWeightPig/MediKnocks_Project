@@ -471,6 +471,7 @@ const styles = StyleSheet.create({
     height: 35,
     borderRadius: 20,
     marginRight: 8,
+    marginTop: 4,
   },
   messageContent: {
     flex: 1,
@@ -478,6 +479,7 @@ const styles = StyleSheet.create({
   },
   senderName: {
     fontSize: 15,
+    lineHeight: 20,
     color: '#5E5E5E',
     fontFamily: 'Figtree-Bold',
     marginBottom: 4,

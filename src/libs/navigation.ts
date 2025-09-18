@@ -156,6 +156,10 @@ export type RouteParamsUnion =
   | {
       route: Routes.StripePayment;
       params: undefined;
+    }
+  | {
+      route: Routes.AddPaymentMethod;
+      params: undefined;
     };
 
 export enum Routes {
@@ -182,7 +186,8 @@ export enum Routes {
   VoiceRecognition = 'VoiceRecognition',
   DevicePermissions = 'DevicePermissions',
   GroupCallRoom = 'GroupCallRoom',
-  StripePayment = 'StripePayment'
+  StripePayment = 'StripePayment',
+  AddPaymentMethod = 'AddPaymentMethod'
 }
 
 export const useAppNavigation = <T extends Routes>() => {

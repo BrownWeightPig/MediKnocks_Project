@@ -250,7 +250,7 @@ const ProfileScreen: React.FC = () => {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.menuItem} onPress={() => navigation.navigate(Routes.StripePayment)}>
-            <Image source={require('../../../assets/DollarIcon.png')} style={styles.icon} />
+            <Image source={require('../../../assets/PaymentMethodIcon.png')} style={styles.icon} />
             <Text style={styles.menuText}>{currentTexts.payment}</Text>
             <Image source={require('../../../assets/Right_arrow.png')} style={styles.arrowIcon} />
           </TouchableOpacity>

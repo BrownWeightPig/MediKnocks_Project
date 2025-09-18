@@ -30,6 +30,7 @@ import HelpScreen from './src/screens/Main/Profile/Help/HelpScreen';
 import DevicePermissions from './src/screens/Main/Profile/DevicePermissions';
 import { GroupCallRoomScreen } from './src/screens/Main/Chat/VideoCall';
 import StripePaymentScreen from './src/screens/Main/Profile/StripePaymentScreen';
+import AddPaymentMethod from './src/screens/Main/Profile/AddPaymentMethod';
 import SplashScreen from './SplashScreen';
 
 import { RootContextProvider } from './src/contexts/RootContext';
@@ -274,6 +275,24 @@ const Navigations = () => {
           <Stack.Screen options={{ headerTitle: 'Help Center', headerBackTitle: ' ' }}name={Routes.Help} component={HelpScreen} />
           <Stack.Screen options={{ headerTitle: 'Permission', headerBackTitle: ' ' }}name={Routes.DevicePermissions} component={DevicePermissions} />
           <Stack.Screen options={{ headerTitle: 'Payment Methods', headerBackTitle: ' ' }} name={Routes.StripePayment} component={StripePaymentScreen} />
+          <Stack.Screen
+            options={{
+              headerTitle: 'Add Payment Method',
+              headerBackTitle: ' ',
+              headerStyle: {
+                shadowColor: '#000',
+                shadowOffset: {
+                  width: 0,
+                  height: 2,
+                },
+                shadowOpacity: 0.15,
+                shadowRadius: 3.84,
+                elevation: 5,
+              }
+            }}
+            name={Routes.AddPaymentMethod}
+            component={AddPaymentMethod}
+          />
           <Stack.Screen options={{ headerShown: false, headerBackTitle: ' ' }} name={Routes.GroupCallRoom} component={GroupCallRoomScreen as any} />
         </Stack.Group>
       </Stack.Navigator>
