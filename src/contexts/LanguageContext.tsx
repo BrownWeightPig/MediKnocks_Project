@@ -14,12 +14,13 @@ interface LanguageProviderProps {
   children: ReactNode;
 }
 
-const LANGUAGE_STORAGE_KEY = 'appLanguage'; // 언어 설정을 저장할 키
+// 언어 설정 저장 키
+const LANGUAGE_STORAGE_KEY = 'appLanguage';
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
   const [language, setLanguage] = useState<Language>('en');
 
-  // 앱 시작 시 저장된 언어 설정을 불러옴
+  // 저장된 언어 설정 불러오기
   useEffect(() => {
     const loadLanguageFromStorage = async () => {
       try {
@@ -35,14 +36,14 @@ export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) 
     loadLanguageFromStorage();
   }, []);
 
-  // 언어 변경 시 AsyncStorage에 저장
+  // 언어 변경 및 저장
   const handleSetLanguage = async (newLanguage: Language) => {
     try {
       await AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, newLanguage);
       setLanguage(newLanguage);
     } catch (error) {
       console.error('Failed to save language to storage:', error);
-      // AsyncStorage 오류가 발생해도 언어는 변경
+      // 저장 실패해도 언어 변경
       setLanguage(newLanguage);
     }
   };

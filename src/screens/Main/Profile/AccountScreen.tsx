@@ -1,4 +1,4 @@
-// Account settings screen for password change and account deletion
+// 계정 설정 화면
 import React, { useState, useEffect } from 'react';
 import {
   SafeAreaView,
@@ -40,7 +40,7 @@ const AccountScreen: React.FC = () => {
   const [isNewPasswordFocused, setIsNewPasswordFocused] = useState(false);
   const [isConfirmNewPasswordFocused, setIsConfirmNewPasswordFocused] = useState(false);
 
-  // Multilingual text translations
+  // 다국어 텍스트
   const texts = {
     en: {
       accountSetting: 'Account Setting',
@@ -108,12 +108,12 @@ const AccountScreen: React.FC = () => {
   const toggleNewPasswordVisibility = () => setNewPasswordVisible(!newPasswordVisible);
   const toggleConfirmNewPasswordVisibility = () => setConfirmNewPasswordVisible(!confirmNewPasswordVisible);
 
-  // Validate form fields for password change
+  // 폼 유효성 검사
   const isFormValid = () => {
     return currentPassword.length > 0 && newPassword.length > 0 && confirmNewPassword.length > 0 && newPassword === confirmNewPassword;
   };
 
-  // Handle Android back button navigation
+  // 안드로이드 뒤로가기 버튼 처리
   useEffect(() => {
     const backAction = () => {
       navigation.goBack();
@@ -125,7 +125,7 @@ const AccountScreen: React.FC = () => {
     return () => backHandler.remove();
   }, [navigation]);
   
-  // Update user password with validation
+  // 비밀번호 변경
   const handlePasswordUpdate = async () => {
     if (!isFormValid()) {
       Alert.alert(
@@ -152,7 +152,7 @@ const AccountScreen: React.FC = () => {
     }
   };  
   
-  // Handle account deletion with confirmation
+  // 계정 삭제 처리
   const handleDeleteAccount = () => {
     Alert.alert(
       language === 'en'

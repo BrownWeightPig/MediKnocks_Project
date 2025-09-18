@@ -7,7 +7,7 @@ export interface UserInfo {
   lastName: string;
   birth: string;
   gender: string;
-  address: string; // Combined address field
+  address: string;
   address2: string;
   city: string;
   state: string;
@@ -35,7 +35,7 @@ const initialUserInfo: UserInfo = {
   lastName: '',
   birth: '',
   gender: '',
-  address: '', // Initialize with an empty string
+  address: '', // 빈 문자열로 초기화
   address2: '',
   city: '',
   state: '',
@@ -62,7 +62,7 @@ export const UserProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   );
 };
 
-// Custom hook to use the UserContext
+// UserContext 사용을 위한 커스텀 훅
 export const useUserContext = (): UserContextType => {
   const context = useContext(UserContext);
   if (!context) {

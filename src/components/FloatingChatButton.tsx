@@ -22,7 +22,7 @@ const FloatingChatButton: React.FC<FloatingChatButtonProps> = ({ onPress, visibl
 
   if (!visible) return null;
 
-  // Department name translations
+  // 진료과목 번역
   const departmentTranslations: Record<string, Record<string, string>> = {
     "Allergy and Immunology": {
       ko: "알레르기 및 면역학",
@@ -166,19 +166,19 @@ const FloatingChatButton: React.FC<FloatingChatButtonProps> = ({ onPress, visibl
     }
   };
 
-  // Get translated department name
+  // 번역된 진료과목 이름 가져오기
   const getTranslatedDepartment = (dept: string | undefined) => {
     if (!dept) return '';
     if (language === 'en') return dept;
     return departmentTranslations[dept]?.[language] || dept;
   };
 
-  // Determine title based on status
+  // 상태에 따른 타이틀 결정
   const getTitleText = () => {
     const translatedDept = getTranslatedDepartment(medicalDepartment);
 
     if (status === 'PRE_EXAMINATION_WAIT' && medicalDepartment) {
-      // When waiting, show department
+      // 대기 중일 때 진료과목 표시
       const deptTexts = {
         en: `Matching ${medicalDepartment} doctor`,
         es: `Emparejando médico de ${translatedDept}`,
@@ -211,7 +211,7 @@ const FloatingChatButton: React.FC<FloatingChatButtonProps> = ({ onPress, visibl
       };
       return texts[language] || texts.en;
     }
-    // Default
+    // 기본값
     return language === 'ko' ? '진료 진행 중' :
            language === 'es' ? 'Consulta en progreso' :
            language === 'jp' ? '診察進行中' :

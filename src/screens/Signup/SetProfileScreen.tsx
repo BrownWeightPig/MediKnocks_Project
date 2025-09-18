@@ -1,4 +1,4 @@
-// 프로필 설정 화면 - 사용자의 기본 정보(이름, 생년월일, 성별 등)를 입력받는 컴포넌트
+// 프로필 설정 화면
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import {
   View,
@@ -197,22 +197,22 @@ const SetProfileScreen: React.FC<Props> = ({ route }) => {
     return currentLanguageLabels[(value as keyof typeof currentLanguageLabels) || ''] || value;
   };
 
-// Format phone number to (XXX) XXX-XXXX format
+// 전화번호 포맷팅
 const formatPhoneNumber = (value: string): string => {
-    // Remove non-numeric characters
+    // 숫자 외 문자 제거
     const cleaned = value.replace(/\D/g, '');
 
-    // Limit to 10 digits (US phone number)
+    // 10자리로 제한
     const limited = cleaned.slice(0, 10);
 
-    // Split into parts
+    // 부분별 분리
     const parts = {
       areaCode: limited.slice(0, 3),
       middle: limited.slice(3, 6),
       last: limited.slice(6, 10),
     };
 
-    // Format based on length
+    // 길이에 따른 포맷
     if (parts.last) {
       return `(${parts.areaCode}) ${parts.middle}-${parts.last}`;
     } else if (parts.middle) {
@@ -235,18 +235,18 @@ const formatPhoneNumber = (value: string): string => {
     setDatePickerVisible(true);
   };
 
-  // Handle birth date selection from date picker
+  // 생년월일 선택 처리
   const handleBirthDateChange = (date: Date) => {
-    // Use local date methods to get the correct values
+    // 날짜 값 가져오기
     const month = date.getMonth() + 1; // getMonth() starts from 0
     const day = date.getDate();
     const year = date.getFullYear();
 
-    // Add leading zeros for single digits
+    // 한자리 수 0 추가
     const formattedMonth = month.toString().padStart(2, '0');
     const formattedDay = day.toString().padStart(2, '0');
 
-    // Format as MM/DD/YYYY
+    // MM/DD/YYYY 형식
     const formattedDate = `${formattedMonth}/${formattedDay}/${year}`;
 
     console.log('Selected date:', date);
@@ -396,7 +396,7 @@ const formatPhoneNumber = (value: string): string => {
               date={birthDate ? (() => {
                 const parts = birthDate.split('/');
                 if (parts.length === 3) {
-                  // MM/DD/YYYY format - month is 0-indexed in Date constructor
+                  // MM/DD/YYYY 형식
                   return new Date(parseInt(parts[2]), parseInt(parts[0]) - 1, parseInt(parts[1]));
                 }
                 return new Date(2000, 0, 1); // Default to Jan 1, 2000 if no date
@@ -891,7 +891,7 @@ const styles = StyleSheet.create({
     width: normalize(18),
     height: normalize(18),
   },
-  // WebView 모달 스타일
+  // 웹뷰 모달 스타일
   webViewModalContainer: {
     width: '90%',
     height: '85%',

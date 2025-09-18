@@ -58,7 +58,7 @@ const isImageType = (type?: string): boolean => {
     return getFileType(type) === 'image';
 }
 
-// Chat screen for group channel with pre-examination steps and video calling
+// 채팅 화면 컴포넌트
 const GroupChannelScreen: React.FC = () => {
   const statusBarHeight = StatusBar.currentHeight;
   const handlerId = useId();
@@ -194,7 +194,7 @@ const GroupChannelScreen: React.FC = () => {
   const currentTexts = useMemo(() => texts[language] || texts.en, [texts, language]);
 
 
-  // Load prescription data from AsyncStorage
+  // 처방전 데이터 로드
   useEffect(() => {
     const loadPrescriptionData = async () => {
       if (params?.channelUrl) {
@@ -217,7 +217,7 @@ const GroupChannelScreen: React.FC = () => {
     loadPrescriptionData();
   }, [params?.channelUrl]);
 
-  // Add WebSocket message handler for consultation status
+  // 웹소켓 메시지 핸들러 설정
   useEffect(() => {
     console.log('[GroupChannelScreen] Setting up WebSocket handler, userEmail:', userInfo?.email);
     console.log('[GroupChannelScreen] WebSocket connected?', WebSocketManager.isConnected());
@@ -225,7 +225,7 @@ const GroupChannelScreen: React.FC = () => {
     const handleWebSocketMessage = (message: any) => {
       console.log('[GroupChannelScreen] WebSocket message received:', JSON.stringify(message));
 
-      // Check all possible status fields
+      // 상태 필드 확인
       const status = message.consultationInfo?.status ||
                      message.status ||
                      message.data?.status ||
@@ -238,18 +238,18 @@ const GroupChannelScreen: React.FC = () => {
         console.log('[GroupChannelScreen] No status found in message');
       }
 
-      // Also check userSelectMedicalDep for consultation info
+      // 진료과 정보 확인
       if (message.userSelectMedicalDep) {
         console.log('[GroupChannelScreen] Found userSelectMedicalDep:', message.userSelectMedicalDep);
       }
 
-      // Check for prescription data in WebSocket message
+      // 웹소켓에서 처방전 데이터 확인
       if (message.prescription || message.data?.prescription) {
         const newPrescriptionData = message.prescription || message.data?.prescription;
         console.log('[GroupChannelScreen] Found prescription in WebSocket:', newPrescriptionData);
         setPrescriptionData(newPrescriptionData);
 
-        // Also save to AsyncStorage
+        // AsyncStorage에 저장
         if (params?.channelUrl) {
           AsyncStorage.setItem(`EndList_${params.channelUrl}`, JSON.stringify(newPrescriptionData))
             .catch(err => console.error('Error saving prescription to AsyncStorage:', err));
@@ -257,12 +257,12 @@ const GroupChannelScreen: React.FC = () => {
       }
     };
 
-    // Ensure WebSocket is connected
+    // 웹소켓 연결 확인
     if (!WebSocketManager.isConnected() && userInfo?.email) {
       console.log('[GroupChannelScreen] WebSocket not connected, connecting now...');
       WebSocketManager.connect(userInfo.email);
 
-      // Wait for connection before sending status request
+      // 연결 후 상태 요청
       setTimeout(() => {
         console.log('[GroupChannelScreen] Connection status after connect:', WebSocketManager.isConnected());
       }, 1000);
@@ -270,7 +270,7 @@ const GroupChannelScreen: React.FC = () => {
 
     WebSocketManager.addMessageHandler(handleWebSocketMessage);
 
-    // Request initial status after a small delay to ensure connection
+    // 초기 상태 요청
     if (userInfo?.email) {
       setTimeout(() => {
         const statusMessage = {
@@ -288,7 +288,7 @@ const GroupChannelScreen: React.FC = () => {
       WebSocketManager.removeMessageHandler(handleWebSocketMessage);
     };
   }, [userInfo?.email]);
-  // Open media modal for image/video viewing
+  // 미디어 모달 열기
   const openMediaModal = (message: FileMessage) => {
     setSelectedMediaMessage(message);
     setIsMediaModalVisible(true);
@@ -312,14 +312,14 @@ const GroupChannelScreen: React.FC = () => {
     Alert.alert(currentTexts.videoError, currentTexts.couldNotLoadVideo);
     closeMediaModal();
   }
-  // Handle file message press - open media modal or PDF viewer
+  // 파일 메시지 클릭 처리
   const handleFileMessagePress = (message: FileMessage) => {
-    // Handle prescription button click
+    // 처방전 버튼 클릭 처리
     if (message.name === 'prescription_btn') {
       console.log('[handleFileMessagePress] Prescription button clicked, prescriptionData:', prescriptionData);
 
       if (prescriptionData && prescriptionData.prescription && prescriptionData.prescription.length > 0) {
-        // prescription is an array of objects, get the prescription URL from the first object
+        // 처방전 URL 가져오기
         const prescriptionObj = prescriptionData.prescription[0];
         const prescriptionUrl = prescriptionObj.prescription || prescriptionObj.url;
 
@@ -358,7 +358,7 @@ const GroupChannelScreen: React.FC = () => {
     setIsLeaveConfirmModalVisible(true);
   };
 
-  // Confirm and process channel leave request
+  // 채널 나가기 확인 및 처리
   const handleLeaveChannelConfirm = async () => {
     setIsLeaveConfirmModalVisible(false);
     if (!state?.channel?.url) {
@@ -379,7 +379,7 @@ const GroupChannelScreen: React.FC = () => {
     }
   };
   
-  // Send message to channel and save answer data to backend API
+  // 메시지 전송 및 답변 저장
   const handleSendMessageAndSave = useCallback(async (
     step: number,
     answers: { answer1?: string; answer2?: string },

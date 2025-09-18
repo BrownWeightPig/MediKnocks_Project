@@ -10,8 +10,7 @@ export default {
   }
 };
 
-// Define EmrDataForNav here or import it if it's in a shared types file
-// This should match the structure passed from ChooseClinicScreen
+// EMR 데이터 인터페이스
 interface EmrDataForNav {
   user_weight?: string;
   user_height_feet?: string;
@@ -19,7 +18,7 @@ interface EmrDataForNav {
   user_bmi?: string;
   social_history_smoke?: string;
   social_history_alcohol?: string;
-  pregnancy?: string; // Assuming string based on previous discussions for dropdown
+  pregnancy?: string;
   chief_complaints?: string;
   specific_cosc?: string;
   past_history?: string;
@@ -54,7 +53,7 @@ type ChannelUrlParams = {
   channelUrl: string;
   callId?: string;
   paymentDueTime?: string | null;
-  emrData?: EmrDataForNav | null; // <<< ADDED emrData HERE
+  emrData?: EmrDataForNav | null;
 };
 
 export type RouteParamsUnion =
@@ -68,7 +67,7 @@ export type RouteParamsUnion =
     }
   | {
       route: Routes.GroupChannel;
-      params: ChannelUrlParams; // This will now include emrData
+      params: ChannelUrlParams;
     }
   | {
       route: Routes.LoginDetail;
@@ -80,10 +79,6 @@ export type RouteParamsUnion =
     }
   | {
       route: Routes.CreateAccount;
-      params: undefined;
-    }
-  | {
-      route: Routes.PasswordSet
       params: undefined;
     }
   | {
@@ -169,7 +164,6 @@ export enum Routes {
   LoginDetail = 'LoginDetail',
   ForgotPassword = 'ForgotPassword',
   CreateAccount = 'CreateAccount',
-  PasswordSet = 'PasswordSet',
   SetProfile = 'SetProfile',
   FemaleMedicalHistory = 'FemaleMedicalHistory',
   ChooseClinic = 'ChooseClinic',

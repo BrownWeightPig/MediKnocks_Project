@@ -1,4 +1,4 @@
-// Stripe payment management screen with card saving and escrow functionality
+// Stripe 결제 관리 화면
 import React, { useState, useEffect, useCallback } from "react";
 import {
   View,
@@ -60,7 +60,7 @@ const StripePaymentScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [customerId, setCustomerId] = useState<string | null>((userInfo as any).stripeCustomerId || null);
 
-  // Hardware back button handler for Android
+  // 안드로이드 하드웨어 백 버튼 처리
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
@@ -78,7 +78,7 @@ const StripePaymentScreen: React.FC = () => {
 
 
 
-  // Create and save new payment method
+  // 새 결제 수단 생성 및 저장
   const handlePaymentMethodCreation = async () => {
     if (!cardDetails?.complete) {
       Alert.alert(
@@ -203,7 +203,7 @@ const StripePaymentScreen: React.FC = () => {
     }
   };
 
-  // Fetch saved payment methods from server
+  // 저장된 결제 수단 가져오기
   const fetchSavedCards = useCallback(async () => {
     try {
       const response = await axios.get(
@@ -293,7 +293,7 @@ const StripePaymentScreen: React.FC = () => {
     );
   };
 
-  // Set payment method as default
+  // 기본 결제 수단으로 설정
   const setDefaultCard = async (paymentMethodId: string) => {
     try {
       await axios.post(
@@ -325,7 +325,7 @@ const StripePaymentScreen: React.FC = () => {
     }
   };
 
-  // Refresh cards when screen is focused
+  // 화면 포커스 시 카드 새로고침
   useFocusEffect(
     useCallback(() => {
       setLoadingCards(true);
@@ -337,7 +337,7 @@ const StripePaymentScreen: React.FC = () => {
     }, [fetchSavedCards, customerId])
   );
 
-  // Pull to refresh functionality
+  // 당기기 새로고침 기능
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchSavedCards();
@@ -373,7 +373,7 @@ const StripePaymentScreen: React.FC = () => {
             onPress={() => setDefaultCard(item.id)}
           >
             <Text style={styles.setDefaultButtonText}>
-              {language === "en" ? "Set Default" : "기본 설정"}
+              {currentTexts.setDefault}
             </Text>
           </TouchableOpacity>
         )}
@@ -381,13 +381,13 @@ const StripePaymentScreen: React.FC = () => {
           style={styles.deleteButton}
           onPress={() => handleDeleteCard(item.id)}
         >
-          <Text style={styles.deleteButtonText}>Delete</Text>
+          <Text style={styles.deleteButtonText}>{currentTexts.delete}</Text>
         </TouchableOpacity>
       </View>
     </View>
   );
 
-  // Multilingual text translations
+  // 다국어 텍스트
   const texts = {
     en: {
       title: "Payment Information",
@@ -401,10 +401,12 @@ const StripePaymentScreen: React.FC = () => {
       secureText: "Your payment info is stored securely",
       savedCards: "Saved Payment Methods",
       noCards: "No saved payment methods",
-      addNewCard: "Add New Payment Method",
+      addNewCard: "+ Add Payment Method",
       cancel: "Cancel",
+      delete: "Delete",
+      setDefault: "Set Default",
     },
-    kr: {
+    ko: {
       title: "결제 정보",
       subtitle: "카드 정보를 입력하세요",
       cardNumber: "카드 번호",
@@ -416,12 +418,48 @@ const StripePaymentScreen: React.FC = () => {
       secureText: "결제 정보는 안전하게 저장됩니다",
       savedCards: "저장된 결제 수단",
       noCards: "저장된 결제 수단이 없습니다",
-      addNewCard: "새 결제 수단 추가",
+      addNewCard: "+ 결제 수단 추가",
       cancel: "취소",
+      delete: "삭제",
+      setDefault: "기본 설정",
+    },
+    es: {
+      title: "Información de Pago",
+      subtitle: "Ingrese los detalles de su tarjeta",
+      cardNumber: "Número de Tarjeta",
+      expiryDate: "MM/AA",
+      cvc: "CVC",
+      postalCode: "Código Postal",
+      saveCard: "Guardar esta tarjeta para pagos futuros",
+      submitButton: "Agregar Método de Pago",
+      secureText: "Su información de pago se almacena de forma segura",
+      savedCards: "Métodos de Pago Guardados",
+      noCards: "No hay métodos de pago guardados",
+      addNewCard: "+ Agregar Método de Pago",
+      cancel: "Cancelar",
+      delete: "Eliminar",
+      setDefault: "Predeterminado",
+    },
+    jp: {
+      title: "支払い情報",
+      subtitle: "カード情報を入力してください",
+      cardNumber: "カード番号",
+      expiryDate: "MM/YY",
+      cvc: "CVC",
+      postalCode: "郵便番号",
+      saveCard: "今後の支払いのためにこのカードを保存",
+      submitButton: "支払い方法を追加",
+      secureText: "お支払い情報は安全に保管されます",
+      savedCards: "保存された支払い方法",
+      noCards: "保存された支払い方法はありません",
+      addNewCard: "+ 支払い方法を追加",
+      cancel: "キャンセル",
+      delete: "削除",
+      setDefault: "デフォルト設定",
     },
   };
 
-  const currentTexts = texts[language === "en" ? "en" : "kr"];
+  const currentTexts = texts[language] || texts.en;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -441,9 +479,6 @@ const StripePaymentScreen: React.FC = () => {
           {loadingCards && !refreshing ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#01B6CD" />
-              <Text style={styles.loadingText}>
-                {language === "en" ? "Loading cards..." : "카드 불러오는 중..."}
-              </Text>
             </View>
           ) : (
             <>
@@ -534,7 +569,7 @@ const StripePaymentScreen: React.FC = () => {
           style={styles.addCardButton}
           onPress={() => navigation.navigate(Routes.AddPaymentMethod)}
         >
-          <Text style={styles.addCardButtonText}>+ Add Payment Method</Text>
+          <Text style={styles.addCardButtonText}>{currentTexts.addNewCard}</Text>
         </TouchableOpacity>
       )}
       </View>
@@ -651,12 +686,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Figtree-Regular',
     color: "#2F3637",
+    lineHeight: 20,
   },
   cardNumber: {
     fontSize: 16,
     fontFamily: 'Figtree-Regular',
     color: "#2F3637",
     marginBottom: 2,
+    lineHeight: 20,
   },
   cardExpiry: {
     fontSize: 12,
@@ -684,6 +721,7 @@ const styles = StyleSheet.create({
     color: "#01B6CD",
     fontSize: 12,
     fontWeight: "600",
+    lineHeight: 16,
   },
   deleteButton: {
     width: 50,
@@ -699,6 +737,7 @@ const styles = StyleSheet.create({
     color: "#839699",
     fontSize: 11,
     fontFamily: 'Figtree-Regular',
+    lineHeight: 15,
   },
   noCardsContainer: {
     flex: 1,
@@ -736,6 +775,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 20,
     fontFamily: "Figtree-Regular",
+    lineHeight: 24,
   },
   addCardSection: {
     marginTop: 20,

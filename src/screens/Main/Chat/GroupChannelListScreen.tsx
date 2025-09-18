@@ -1,5 +1,4 @@
 import React, { useEffect, useState, useContext, useMemo, useCallback, useRef } from 'react';
-import FloatingChatButton from '../../../components/FloatingChatButton';
 import WebSocketManager from '../../../services/WebSocketManager';
 import {
   ActivityIndicator,
@@ -80,7 +79,7 @@ interface TranslatedMessageState {
   messageId?: number;
 }
 
-// Helper function to apply custom Japanese translations
+// 마지막 메시지 번역 커스텀 처리
 const applyCustomLastMessageTranslation = (text: string, lang: string): string => {
   if (!text) return '';
   
@@ -88,7 +87,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
   
   if (lang === 'jp') {
     modifiedText = modifiedText
-      // Common greetings and status
+      // 인사말 번역
       .replace(/Hello/gi, 'こんにちは')
       .replace(/hello/gi, 'こんにちは')
       .replace(/Hi/gi, 'こんにちは')
@@ -100,7 +99,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/Good evening/gi, 'こんばんは')
       .replace(/good evening/gi, 'こんばんは')
       
-      // Medical consultation terms
+      // 의료 용어 번역
       .replace(/Pre-examination/gi, '予診')
       .replace(/pre-examination/gi, '予診')
       .replace(/Pre examination/gi, '予診')
@@ -110,7 +109,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/appointment/gi, '予約')
       .replace(/Appointment/gi, '予約')
       
-      // Status messages
+      // 상태 메시지 번역
       .replace(/has started/gi, 'が開始されました')
       .replace(/Has started/gi, 'が開始されました')
       .replace(/started/gi, '開始')
@@ -122,7 +121,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/completed/gi, '完了')
       .replace(/Completed/gi, '完了')
       
-      // Chat actions
+      // 채팅 액션 번역
       .replace(/joined the chat/gi, 'がチャットに参加しました')
       .replace(/Joined the chat/gi, 'がチャットに参加しました')
       .replace(/joined/gi, '参加')
@@ -132,13 +131,13 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/left/gi, '退出')
       .replace(/Left/gi, '退出')
       
-      // Payment
+      // 결제 관련 번역
       .replace(/Payment request/gi, '支払いリクエスト')
       .replace(/payment request/gi, '支払いリクエスト')
       .replace(/Payment/gi, '支払い')
       .replace(/payment/gi, '支払い')
       
-      // Medical professionals
+      // 의료진 번역
       .replace(/expert/gi, '医師')
       .replace(/Expert/gi, '医師')
       .replace(/specialist/gi, '医師')
@@ -146,7 +145,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/Doctor/gi, '医師')
       .replace(/doctor/gi, '医師')
       
-      // Common messages
+      // 일반 메시지 번역
       .replace(/Thank you/gi, 'ありがとうございます')
       .replace(/thank you/gi, 'ありがとうございます')
       .replace(/Thanks/gi, 'ありがとう')
@@ -156,7 +155,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/waiting/gi, '待機中')
       .replace(/Waiting/gi, '待機中')
       
-      // Medical terms in messages
+      // 메시지 내 의료 용어
       .replace(/symptoms/gi, '症状')
       .replace(/Symptoms/gi, '症状')
       .replace(/medication/gi, '薬')
@@ -166,7 +165,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
       .replace(/diagnosis/gi, '診断')
       .replace(/Diagnosis/gi, '診断')
       
-      // Questions
+      // 질문 번역
       .replace(/How are you/gi, 'お元気ですか')
       .replace(/how are you/gi, 'お元気ですか')
       .replace(/How can I help/gi, 'どのようにお手伝いできますか')
@@ -185,7 +184,7 @@ const applyCustomLastMessageTranslation = (text: string, lang: string): string =
   return modifiedText;
 };
 
-// Group channel list screen displaying pre-examination and main consultation history
+// 채널 목록 화면 컴포넌트
 const GroupChannelListScreen: React.FC = () => {
   const { sdk } = useRootContext();
   const { navigation } = useAppNavigation<Routes.GroupChannelList>();
@@ -278,7 +277,7 @@ const GroupChannelListScreen: React.FC = () => {
   const currentTexts = texts[language];
 
 
-  // Fetch channel data including disease diagnosis and prescription information
+  // 채널 데이터 가져오기
   const fetchChannelData = useCallback(async (channelUrl: string): Promise<ChannelData> => {
     try {
       const response = await axios.post(`http://${APP_IP}:${APP_PORT}/user_pdf_download`, { channelUrl });
@@ -295,7 +294,7 @@ const GroupChannelListScreen: React.FC = () => {
     }
   }, []);
 
-  // Fetch user's consultation history from both pre-examination and main consultation endpoints
+  // 예진/진료 내역 가져오기
   const fetchHistoryLists = useCallback(async () => {
     if (!userInfo?.email) return;
     const emailToFetch = userInfo.email;
@@ -321,14 +320,14 @@ const GroupChannelListScreen: React.FC = () => {
         .then(response => {
           console.log('EndList response:', response.data);
           console.log('EndList response length:', response.data.length);
-          // Check if dr_channelUrl field exists, if not, log the first item to debug
+          // dr_channelUrl 필드 확인
           if (response.data.length > 0) {
             console.log('EndList first item structure:', response.data[0]);
           }
-          // Use dr_channelUrl instead of channelUrl
+          // dr_channelUrl 사용
           endUrls = new Set(response.data.map((item: EndListItem) => item.dr_channelUrl).filter(Boolean));
 
-          // Store full EndList data
+          // EndList 데이터 저장
           const endDataMap: Record<string, EndListItem> = {};
           response.data.forEach((item: EndListItem) => {
             if (item.dr_channelUrl) {
@@ -339,7 +338,7 @@ const GroupChannelListScreen: React.FC = () => {
                 prescriptionLength: item.prescription?.length
               });
 
-              // Store prescription data in AsyncStorage for GroupChannelScreen
+              // 처방전 데이터 AsyncStorage에 저장
               if (item.prescription && item.prescription.length > 0) {
                 AsyncStorage.setItem(`EndList_${item.dr_channelUrl}`, JSON.stringify({
                   userDisease: item.userDisease,
@@ -372,7 +371,7 @@ const GroupChannelListScreen: React.FC = () => {
   }, [userInfo]);
 
 
-  // Translate last message in channel to current language using Sendbird API
+  // 마지막 메시지 번역
   const translateLastMessage = useCallback(async (channel: GroupChannel, forceUpdate: boolean = false) => {
     const lastMsg = channel.lastMessage as UserMessage | AdminMessage | FileMessage | null;
     const channelUrl = channel.url;

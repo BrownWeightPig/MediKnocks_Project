@@ -1,4 +1,4 @@
-// Device permissions management screen with real-time status updates
+// 기기 권한 관리 화면
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
@@ -40,7 +40,7 @@ const DevicePermissions = () => {
     return () => backHandler.remove();
   }, [navigation]);
 
-  // Convert permission status to localized text
+  // 권한 상태를 텍스트로 변환
   const getPermissionStatusText = useCallback((status: PermissionStatus | boolean, isNotification: boolean = false): string => {
     if (isNotification) {
         return status
@@ -57,7 +57,7 @@ const DevicePermissions = () => {
     }
   }, [language]);
 
-  // Check notification permission status across platforms
+  // 알림 권한 확인
   const checkNotificationPermission = useCallback(async (): Promise<boolean> => {
     if (Platform.OS === 'ios') {
       const settings = await Notifee.getNotificationSettings();
@@ -68,7 +68,7 @@ const DevicePermissions = () => {
     }
   }, []);
 
-  // Fetch all device permissions and update state
+  // 모든 기기 권한 가져오기
   const fetchPermissions = useCallback(async () => {
     console.log('Fetching permissions status...');
     const cameraStatus = await check(Platform.OS === 'ios' ? PERMISSIONS.IOS.CAMERA : PERMISSIONS.ANDROID.CAMERA);
@@ -94,7 +94,7 @@ const DevicePermissions = () => {
     setPermissions(permissionStatuses);
   }, [language, getPermissionStatusText, checkNotificationPermission]);
 
-  // Refresh permissions when screen gains focus
+  // 화면 포커스 시 권한 새로고침
   useFocusEffect(
     useCallback(() => {
       console.log('DevicePermissions screen focused (useFocusEffect), fetching permissions.');
@@ -103,7 +103,7 @@ const DevicePermissions = () => {
     }, [fetchPermissions])
   );
 
-  // Refresh permissions when app returns from background (e.g., from device settings)
+  // 앱이 백그라운드에서 돌아올 때 권한 새로고침
   useEffect(() => {
     const handleAppStateChange = (nextAppState: AppStateStatus) => {
       if (
@@ -128,7 +128,7 @@ const DevicePermissions = () => {
     };
   }, [isScreenFocused, fetchPermissions]);
 
-  // Open device settings for permission changes
+  // 기기 설정 열기
   const handleOpenSettings = () => {
     if (Platform.OS === 'ios') {
       Linking.openURL('app-settings:');

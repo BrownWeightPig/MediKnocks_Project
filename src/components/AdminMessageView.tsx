@@ -13,12 +13,13 @@ type Props = {
   message: AdminMessage;
 };
 
-// --- [수정] '사전 시험'을 '예진'으로 교체하는 헬퍼 함수 추가 ---
+// 관리자 메시지 번역 함수
 const applyCustomAdminTranslation = (text: string, lang: string): string => {
   if (!text) return '';
 
   let modifiedText = text;
 
+  // 한국어 번역
   if (lang === 'ko') {
     modifiedText = modifiedText
       .replace(/전문가/gi, '의사')
@@ -28,9 +29,10 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/사전 시험/g, '예진');
   }
 
+  // 일본어 번역
   if (lang === 'jp') {
     modifiedText = modifiedText
-      // Medical professionals
+      // 의료 전문가
       .replace(/expert/gi, '医師')
       .replace(/Expert/gi, '医師')
       .replace(/specialist/gi, '医師')
@@ -39,8 +41,8 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/Doctor/gi, '医師')
       .replace(/physician/gi, '医師')
       .replace(/Physician/gi, '医師')
-      
-      // Examination and consultation
+
+      // 검사 및 상담
       .replace(/Pre-examination/gi, '事前診察')
       .replace(/pre-examination/gi, '事前診察')
       .replace(/Pre examination/gi, '事前診察')
@@ -51,16 +53,16 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/Consultation/gi, '診察')
       .replace(/examination/gi, '診察')
       .replace(/Examination/gi, '診察')
-      
-      // Automated messages
+
+      // 자동 메시지
       .replace(/Automated questions/gi, '事前質問')
       .replace(/automated questions/gi, '事前質問')
       .replace(/Automated symptom check/gi, '事前質問確認')
       .replace(/automated symptom check/gi, '事前質問確認')
       .replace(/Auto questions/gi, '自動質問')
       .replace(/auto questions/gi, '自動質問')
-      
-      // Status messages
+
+      // 상태 메시지
       .replace(/has started/gi, 'が開始されました')
       .replace(/Has started/gi, 'が開始されました')
       .replace(/started/gi, '開始')
@@ -73,8 +75,8 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/Completed/gi, '完了')
       .replace(/finished/gi, '終了')
       .replace(/Finished/gi, '終了')
-      
-      // Chat actions
+
+      // 채팅 액션
       .replace(/joined the chat/gi, 'がチャットに参加しました')
       .replace(/Joined the chat/gi, 'がチャットに参加しました')
       .replace(/has joined/gi, 'が参加しました')
@@ -87,22 +89,22 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/Has left/gi, 'が退出しました')
       .replace(/left/gi, '退出')
       .replace(/Left/gi, '退出')
-      
-      // Payment
+
+      // 결제
       .replace(/Payment request/gi, '支払いリクエスト')
       .replace(/payment request/gi, '支払いリクエスト')
       .replace(/Payment requested/gi, '支払いがリクエストされました')
       .replace(/payment requested/gi, '支払いがリクエストされました')
       .replace(/Payment/gi, '支払い')
       .replace(/payment/gi, '支払い')
-      
-      // Welcome and greeting
+
+      // 환영 및 인사
       .replace(/Welcome/gi, 'ようこそ')
       .replace(/welcome/gi, 'ようこそ')
       .replace(/Hello/gi, 'こんにちは')
       .replace(/hello/gi, 'こんにちは')
-      
-      // Common actions
+
+      // 일반 동작
       .replace(/Please wait/gi, 'お待ちください')
       .replace(/please wait/gi, 'お待ちください')
       .replace(/waiting/gi, '待機中')
@@ -113,16 +115,16 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/Connected/gi, '接続済み')
       .replace(/disconnected/gi, '切断')
       .replace(/Disconnected/gi, '切断')
-      
-      // Questions and answers
+
+      // 질문과 답변
       .replace(/question/gi, '質問')
       .replace(/Question/gi, '質問')
       .replace(/answer/gi, '回答')
       .replace(/Answer/gi, '回答')
       .replace(/response/gi, '返答')
       .replace(/Response/gi, '返答')
-      
-      // Time
+
+      // 시간
       .replace(/minutes/gi, '分')
       .replace(/minute/gi, '分')
       .replace(/seconds/gi, '秒')
@@ -131,8 +133,8 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/hour/gi, '時間')
       .replace(/days/gi, '日')
       .replace(/day/gi, '日')
-      
-      // Status
+
+      // 상태
       .replace(/available/gi, '利用可能')
       .replace(/Available/gi, '利用可能')
       .replace(/unavailable/gi, '利用不可')
@@ -141,8 +143,8 @@ const applyCustomAdminTranslation = (text: string, lang: string): string => {
       .replace(/Online/gi, 'オンライン')
       .replace(/offline/gi, 'オフライン')
       .replace(/Offline/gi, 'オフライン')
-      
-      // Common phrases
+
+      // 일반 문구
       .replace(/Please/gi, 'お願いします')
       .replace(/please/gi, 'お願いします')
       .replace(/Thank you/gi, 'ありがとうございます')
@@ -162,14 +164,14 @@ const AdminMessageView = ({ channel, message }: Props) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 메시지 내용을 '.' 기준으로 나누고, 빈 줄은 제거
+  // 메시지를 마침표로 나누고 빈 줄 제거
   const getMessageLines = (text: string) => {
     return text.split('.').filter(line => line.trim() !== '');
   }
 
   useEffect(() => {
+    // 메시지 번역 처리
     const translateMessage = async () => {
-      // --- [수정] 원본 메시지도 커스텀 번역 함수를 통과하도록 수정 ---
       if (!message || !message.messageId || language === 'en') {
         const finalText = applyCustomAdminTranslation(message.message, language);
         setTranslatedMessage(finalText);
@@ -188,7 +190,7 @@ const AdminMessageView = ({ channel, message }: Props) => {
       setError(null);
       setTranslatedMessage(null);
 
-      // Sendbird API uses 'ja' for Japanese, but our app uses 'jp'
+      // 일본어 언어 코드 변환 (jp -> ja)
       const apiLanguage = language === 'jp' ? 'ja' : language;
       const targetLanguages: Language[] = [apiLanguage as Language];
 
@@ -210,12 +212,12 @@ const AdminMessageView = ({ channel, message }: Props) => {
         console.log("[AdminMessageView] Translation API Response:", response.data);
 
         if (response.data && response.data.translations && response.data.translations[apiLanguage]) {
-          // --- [수정] API 번역 결과에 커스텀 번역 함수 적용 ---
+          // API 번역 결과에 커스텀 번역 적용
           const apiTranslation = response.data.translations[apiLanguage];
           const finalText = applyCustomAdminTranslation(apiTranslation, language);
           setTranslatedMessage(finalText);
         } else {
-          // --- [수정] 번역 결과가 없을 때도 원본 메시지에 커스텀 번역 적용 ---
+          // 번역 결과 없을 시 원본 메시지에 커스텀 번역 적용
           console.warn("[AdminMessageView] Translation not found. Using original message.");
           const finalText = applyCustomAdminTranslation(message.message, language);
           setTranslatedMessage(finalText);
@@ -223,7 +225,7 @@ const AdminMessageView = ({ channel, message }: Props) => {
       } catch (err: any) {
         console.error('[AdminMessageView] Error translating message:', err.response?.data || err.message);
         setError('메시지를 번역하는 중 오류가 발생했습니다.');
-        // --- [수정] 에러 발생 시에도 원본 메시지에 커스텀 번역 적용 ---
+        // 에러 시에도 원본 메시지에 커스텀 번역 적용
         const finalText = applyCustomAdminTranslation(message.message, language);
         setTranslatedMessage(finalText);
       } finally {

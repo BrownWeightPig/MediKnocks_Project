@@ -1,4 +1,4 @@
-// 요금제 선택 및 에스크로 결제 화면
+// 요금제 선택 및 결제 화면
 import React, { useState, useContext, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, Alert, ActivityIndicator, Dimensions, PixelRatio } from 'react-native';
 import { useStripe } from '@stripe/stripe-react-native';
@@ -26,7 +26,7 @@ const BeforePayment: React.FC = () => {
   const [medicalHistoryId, setMedicalHistoryId] = useState<string | null>(null);
   const [currentPaymentIntentId, setCurrentPaymentIntentId] = useState<string | null>(null);
 
-  // WebSocket 메시지 핸들러
+  // 웹소켓 메시지 핸들러
   const handleWebSocketMessage = useCallback((message: any) => {
     console.log('BeforePayment - WebSocket message received:', message);
     if (message.type === 'STATUS_UPDATE' && message.success) {
@@ -38,11 +38,11 @@ const BeforePayment: React.FC = () => {
     }
   }, []);
 
-  // WebSocket 연결 설정
+  // 웹소켓 연결 설정
   useEffect(() => {
     console.log('🟢 BeforePayment WebSocket setup - email:', userInfo?.email);
     if (userInfo?.email) {
-      // WebSocket 연결
+      // 웹소켓 연결
       WebSocketManager.connect(userInfo.email);
 
       // 메시지 핸들러 추가
@@ -57,21 +57,21 @@ const BeforePayment: React.FC = () => {
       }, 1000);
     }
 
-    // Cleanup
+    // 클린업
     return () => {
       console.log('🔴 Removing WebSocket handler for BeforePayment');
       WebSocketManager.removeMessageHandler(handleWebSocketMessage);
     };
   }, [userInfo?.email, handleWebSocketMessage]);
 
-  // 플랜 선택 처리
+  // 요금제 선택 처리
   const handleOptionSelect = (option: string, price: number) => {
     setSelectedOption(option);
     setFinalPrice(price);
   };
 
 
-  // 저장된 결제 수단 불러오기
+  // 저장된 결제 수단 가져오기
   const fetchSavedCards = async () => {
     try {
       const response = await axios.get(
@@ -97,11 +97,11 @@ const BeforePayment: React.FC = () => {
       }
     } catch (error: any) {
       console.error('Failed to fetch saved cards:', error);
-      // 저장된 카드가 없어도 계속 진행
+      // 저장된 카드 없어도 계속
     }
   };
 
-  // 에스크로 결제를 위한 파라미터 가져오기 (2.99달러)
+  // 결제 파라미터 가져오기 (2.99달러)
   const fetchPaymentSheetParams = async () => {
     const fullUrl = `http://${APP_IP}:${AUTH_PORT}/PaymentSave/create-escrow-payment`;
     console.log('========== ESCROW PAYMENT PARAMS ==========');
@@ -115,7 +115,7 @@ const BeforePayment: React.FC = () => {
         fullUrl,
         {
           email: userInfo.email,
-          amount: 299, // $2.99를 센트로 변환
+          amount: 299, // 센트 단위 변환
         },
         {
           headers: {
@@ -149,7 +149,7 @@ const BeforePayment: React.FC = () => {
       console.log('========== ESCROW PAYMENT ERROR ==========');
       console.error('Escrow Payment Error:', error);
       
-      // API가 없는 경우 기존 payment-sheet 엔드포인트 사용
+      // 폴백 엔드포인트 사용
       if (error.response?.status === 404) {
         console.log('Escrow endpoint not found, falling back to regular payment-sheet');
         return fetchRegularPaymentSheet();
@@ -169,7 +169,7 @@ const BeforePayment: React.FC = () => {
     }
   };
 
-  // 기존 payment-sheet 엔드포인트 (폴백용)
+  // 폴백용 결제 엔드포인트
   const fetchRegularPaymentSheet = async () => {
     try {
       const response = await fetch(`http://${APP_IP}:${AUTH_PORT}/payment-sheet`, {
@@ -197,7 +197,7 @@ const BeforePayment: React.FC = () => {
         paymentIntentId: paymentIntentId,
       }));
 
-      // 현재 컴포넌트의 state에도 저장
+      // 컴포넌트 상태에 저장
       setCurrentPaymentIntentId(paymentIntentId);
       console.log('BeforePayment - PaymentIntentId saved:', paymentIntentId);
 
@@ -208,7 +208,7 @@ const BeforePayment: React.FC = () => {
     }
   };
 
-  // 에스크로 결제 처리 (저장된 카드 사용)
+  // 결제 처리
   const handleEscrowPayment = async () => {
     if (!selectedOption) {
       Alert.alert(
@@ -220,7 +220,7 @@ const BeforePayment: React.FC = () => {
 
     setLoading(true);
     try {
-      // 저장된 카드가 없으면 먼저 로드
+      // 저장된 카드 로드
       if (savedCards.length === 0) {
         await fetchSavedCards();
       }
@@ -233,13 +233,13 @@ const BeforePayment: React.FC = () => {
 
       const { paymentIntent, ephemeralKey, customer, paymentIntentId } = params;
 
-      // Store paymentIntentId immediately after getting it
+      // paymentIntentId 즉시 저장
       if (paymentIntentId) {
         setCurrentPaymentIntentId(paymentIntentId);
         console.log('BeforePayment - PaymentIntentId from params:', paymentIntentId);
       }
 
-      // Store paymentIntentId in a local variable to avoid closure issues
+      // 로컬 변수에 저장
       const localPaymentIntentId = paymentIntentId;
 
       const { error: initError } = await initPaymentSheet({
@@ -267,10 +267,10 @@ const BeforePayment: React.FC = () => {
           throw new Error(presentError.message);
         }
       } else {
-        // 결제 성공 - 사용자 데이터 전송
+        // 결제 성공 처리
         await sendUserData();
 
-        // payment-complete로 보낼 데이터 로깅
+        // 결제 완료 데이터 로깅
         console.log('=== Payment Intent ID 디버깅 ===');
         console.log('localPaymentIntentId:', localPaymentIntentId);
         console.log('currentPaymentIntentId:', currentPaymentIntentId);
@@ -279,8 +279,8 @@ const BeforePayment: React.FC = () => {
 
         const paymentCompleteData = {
           email: userInfo.email,
-          paymentIntentId: localPaymentIntentId || currentPaymentIntentId || userInfo.paymentIntentId, // local 변수 우선 사용
-          medical_history_id: medicalHistoryId // WebSocket에서 받은 값
+          paymentIntentId: localPaymentIntentId || currentPaymentIntentId || userInfo.paymentIntentId,
+          medical_history_id: medicalHistoryId // 웹소켓에서 받은 값
         };
 
         console.log('=== payment-complete 요청 데이터 ===');
@@ -329,7 +329,7 @@ const BeforePayment: React.FC = () => {
     }
   };
 
-  // Send user data to server after payment
+  // 사용자 데이터 서버 전송
   const sendUserData = async () => {
     try {
       await axios.post(`http://${APP_IP}:${AUTH_PORT}/MedicationDepCall`, {
@@ -351,7 +351,7 @@ const BeforePayment: React.FC = () => {
 
 
 
-  // Next 버튼 처리
+  // 다음 버튼 처리
   const handlePayment = async () => {
     handleEscrowPayment();
   };

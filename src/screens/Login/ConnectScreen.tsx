@@ -12,7 +12,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import DeviceInfo from 'react-native-device-info';
 import { APP_IP, APP_PORT } from '../../../App';
 
-// Loading screen that connects user to Sendbird after login
+// 로그인 후 Sendbird에 연결하는 로딩 화면
 const ConnectScreen = () => {
   const { navigation } = useAppNavigation();
   const { sdk, setUser } = useRootContext();
@@ -30,7 +30,7 @@ const ConnectScreen = () => {
   const MAX_RETRY = 3;
 
 
-  // Navigation helper that only allows specific routes
+  // 특정 경로만 허용하는 네비게이션 헬퍼
   const restrictedNavigate = (route: any) => {
     if (route === Routes.ChooseClinic) {
       navigation.navigate(route);
@@ -40,7 +40,7 @@ const ConnectScreen = () => {
   };
 
 
-  // Block hardware back button on this screen
+  // 이 화면에서 하드웨어 뒤로가기 버튼 차단
   useFocusEffect(
     React.useCallback(() => {
       const onBackPress = () => {
@@ -55,7 +55,7 @@ const ConnectScreen = () => {
     }, [])
   );
 
-  // Fetch user profile from server and prepare for Sendbird connection
+  // 서버에서 사용자 프로필 가져와서 Sendbird 연결 준비
   useEffect(() => {
     const fetchUserInfo = async () => {
       try {
@@ -86,7 +86,7 @@ const ConnectScreen = () => {
         });
 
 
-        // Format email for Sendbird user ID and create display name
+        // Sendbird 사용자 ID용 이메일 형식 변환 및 표시 이름 생성
         const emailForId = user.user_email.trim().replace(/@/g, '^');
         const nickname = `${AxiosuserInfo.user_firstname} ${AxiosuserInfo.user_lastname}`.trim();
 
@@ -112,7 +112,7 @@ const ConnectScreen = () => {
     }
   }, [loading, state.id, state.nickname]);
 
-  // Initiate Sendbird connection with retry logic
+  // 재시도 로직이 포함된 Sendbird 연결 시작
   const onPressConnect = async () => {
     if (retryCount >= MAX_RETRY) {
       console.error('Max retries reached');
@@ -131,7 +131,7 @@ const ConnectScreen = () => {
     }
   };
 
-  // Connect to Sendbird SDK with user credentials
+  // 사용자 자격 증명으로 Sendbird SDK 연결
   const connect = async (userId: string, nickname: string, token?: string) => {
     logger.log('Try connecting...');
     try {
@@ -141,7 +141,7 @@ const ConnectScreen = () => {
       setUser(user);
       logger.log('Connected successfully:', user);
 
-      // Store user locally and update profile information
+      // 사용자를 로컬에 저장하고 프로필 정보 업데이트
       const postConnect: Array<PromiseLike<void>> = [];
       postConnect.push(authHandler.storeUser(user));
       postConnect.push(sdk.updateCurrentUserInfo({ nickname }).then(setUser));
@@ -160,7 +160,7 @@ const ConnectScreen = () => {
         logger.error('Max retries reached. Stopping connection attempts.');
       }
 
-      // Handle offline mode and cache errors
+      // 오프라인 모드 및 캐시 오류 처리
       if (sdk.isCacheEnabled && sdk.currentUser) {
         if (isCacheRestrictedError(e)) {
           logger.log('Connect failure and getting cache restricted error, clearing cache');

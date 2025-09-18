@@ -30,16 +30,16 @@ const LanguageSelectorOverlay = ({
 
   const handleSelect = (code: Language) => {
     setLanguage(code);
-    onSelectLanguage(code); // 부모에서 언어 상태도 바꾸기
+    onSelectLanguage(code); // 부모 컴포넌트의 언어 상태 업데이트
   };
 
   const handleNext = async () => {
     try {
       await AsyncStorage.setItem('languageSelected', 'true');
-      onFinish(); // 선택 완료
+      onFinish(); // 언어 선택 완료
     } catch (error) {
       console.error('Error saving language selection:', error);
-      // AsyncStorage 오류가 발생해도 계속 진행
+      // 저장 실패해도 계속 진행
       onFinish();
     }
   };
@@ -55,7 +55,7 @@ const LanguageSelectorOverlay = ({
               key={option.code}
               style={[
                 styles.button,
-                // 선택된 버튼에만 테두리 색상 변경
+                // 선택된 버튼 테두리 색상 변경
                 isSelected && { borderColor: '#01B6CD' }
               ]}
               onPress={() => handleSelect(option.code)}
@@ -65,15 +65,15 @@ const LanguageSelectorOverlay = ({
               </View>
               <Text style={[
                 styles.label,
-                // 선택된 라벨에만 텍스트 색상 및 굵기 변경
+                // 선택된 라벨 텍스트 색상 변경
                 isSelected && { color: '#01B6CD' }
               ]}>
                 {option.label}
               </Text>
-              {/* 선택된 경우에만 체크마크 아이콘 표시 */}
+              {/* 선택 시 체크마크 아이콘 표시 */}
               {isSelected && (
                 <Image
-                  source={require('../../assets/DropDownCheck2.png')} // 여기에 DropDownCheck2.png 경로를 정확히 입력하세요.
+                  source={require('../../assets/DropDownCheck2.png')}
                   style={styles.checkmark}
                 />
               )}
@@ -115,17 +115,17 @@ const styles = StyleSheet.create({
     marginBottom: 30,
   },
   button: {
-    width: 360,  // 가로 길이 증가 (338 -> 360)
+    width: 360,  // 버튼 너비
     height: 74,
     borderRadius: 15,
     borderWidth: 1,
     borderColor: '#818C8E',
-    flexDirection: 'row', // 아이템들을 가로로 배열
-    alignItems: 'center', // 아이템들을 세로 중앙 정렬
-    padding: 5,           // 버튼 내부 전체 여백 (상하좌우 5)
+    flexDirection: 'row', // 가로 배열
+    alignItems: 'center', // 세로 중앙 정렬
+    padding: 5,           // 내부 여백
     marginBottom: 15,
     backgroundColor: 'white',
-    paddingHorizontal: 20,  // 좌우 패딩 감소 (30 -> 20)
+    paddingHorizontal: 20,  // 좌우 패딩
   },
   abbrContainer: {
     width: 43,
@@ -139,17 +139,17 @@ const styles = StyleSheet.create({
     color: '#9CABAD',
   },
   label: {
-    flex: 1,              // 남은 공간을 모두 차지하도록 설정 (체크마크를 오른쪽으로 밀어냄)
+    flex: 1,              // 남은 공간 차지
     fontSize: 18,
-    textAlign: 'center',  // 텍스트를 할당된 공간 내에서 중앙 정렬
+    textAlign: 'center',  // 텍스트 중앙 정렬
     color: '#818C8E',
     fontFamily: 'Figtree-Regular',
     lineHeight: 22,
   },
   checkmark: {
-    width: 20,            // 체크마크 아이콘 너비 (이미지에 맞게 조절)
-    height: 20,           // 체크마크 아이콘 높이 (이미지에 맞게 조절)
-    resizeMode: 'contain', // 이미지가 비율을 유지하며 컨테이너에 맞게 조절됨
+    width: 20,            // 체크마크 너비
+    height: 20,           // 체크마크 높이
+    resizeMode: 'contain', // 비율 유지하며 크기 조절
   },
   continueButton: {
     width: 342,

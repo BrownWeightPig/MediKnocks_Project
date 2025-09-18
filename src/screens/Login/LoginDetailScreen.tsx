@@ -26,7 +26,7 @@ type Props = {
   };
 };
 
-// Main login screen component with email/password and social login options
+// 로그인 화면 컴포넌트
 const LoginDetailScreen: React.FC<Props> = ({ route }) => {
   const { userInfo, setUserInfo } = useUserContext();
   const [email, setEmail] = useState<string>('');
@@ -42,7 +42,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
   const languageSlideAnim = useRef(new Animated.Value(0)).current;
   const { sdk, setUser } = useRootContext();
 
-  // Language modal animation
+  // 언어 선택 모달 애니메이션
   useEffect(() => {
     if (isLanguageModalVisible) {
       Animated.timing(languageSlideAnim, {
@@ -55,7 +55,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     }
   }, [isLanguageModalVisible, languageSlideAnim]);
 
-  // Track back button presses for exit confirmation
+  // 앱 종료를 위한 뒤로가기 버튼 추적
   const backPressCountRef = useRef(0);
   const backPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -74,7 +74,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
 
   const [showLanguageOverlay, setShowLanguageOverlay] = useState(true);
 
-  // Handle Android back button for exit confirmation
+  // 안드로이드 뒤로가기 버튼 처리
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
@@ -167,7 +167,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     }
   };
 
-  // Setup FCM/APNS push notification tokens and connect to Sendbird
+  // FCM/APNS 푸시 알림 토큰 설정 및 Sendbird 연결
   async function handleFCMAndSaveToken(userEmail: string, firstName: string, lastName: string) {
     try {
       const emailForId = userEmail.replace(/@/g, '^').trim();
@@ -190,7 +190,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
         ? messaging().getToken()
         : messaging().getAPNSToken());
       
-      // userToken(FCM/APNS 토큰) 로그 출력
+      // 푸시 토큰 로그 출력
       console.log('========================================');
       console.log('userToken:', deviceToken);
       console.log('========================================');
@@ -316,7 +316,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     }).start();
   }, [language, animatedValue]);
 
-  // Email validation with regex and Korean character filtering
+  // 이메일 유효성 검사
   const validateEmail = (emailToValidate: string): boolean => {
     if (!emailToValidate || emailToValidate.trim() === '') {
         return false;
@@ -390,13 +390,13 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
   };
   const currentTexts = texts[language] || texts['en'];
 
-  // Handle standard email/password login flow
+  // 이메일/비밀번호 로그인 처리
   const handleLogin = async () => {
     setLoading(true);
     setEmailError(null); 
     setPasswordError(null); 
 
-    // userToken 가져오기 및 로그 출력
+    // 푸시 토큰 가져오기
     try {
       const userToken = await (Platform.OS === 'android' 
         ? messaging().getToken() 
@@ -429,7 +429,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     }
   
     try {
-      // First check if user exists in database
+      // 데이터베이스에서 사용자 확인
       const checkUserResponse = await axios.post(
         `http://${APP_IP}:${AUTH_PORT}/SocialLogin`,
         { email: trimmedEmail },
@@ -442,11 +442,11 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
         return;
       }
   
-      // Authenticate with Firebase
+      // Firebase 인증
       const firebaseUser = await login({ email: trimmedEmail, password });
       logger.info('Firebase login successful:', firebaseUser.email);
   
-      // Fetch user profile data from server
+      // 서버에서 사용자 프로필 가져오기
       const profileRes = await axios.post(`http://${APP_IP}:${AUTH_PORT}/UserProfile`, { email: trimmedEmail });
       if (!profileRes.data || !profileRes.data.userInfo) {
         throw new Error('Failed to fetch user profile.');
@@ -505,7 +505,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     }
   };  
 
-  // Handle Google OAuth login flow
+  // 구글 소셜 로그인 처리
   const handleGoogleLogin = async () => {
     setLoading(true);
     try {
@@ -515,7 +515,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
       } catch (err) {
       }
       await GoogleSignin.hasPlayServices();
-      // Get Google credentials and user info
+      // 구글 인증 정보 가져오기
       const { idToken, user: googleUser } = await GoogleSignin.signIn();
 
       if (!idToken) {
@@ -535,7 +535,7 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
   
       logger.info('Google Sign-In to Firebase success:', userEmail);
   
-      // Check if Google user exists in database
+      // 데이터베이스에서 구글 사용자 확인
       const response = await axios.post(
         `http://${APP_IP}:${AUTH_PORT}/SocialLogin`,
         { email: userEmail },
@@ -599,11 +599,11 @@ const LoginDetailScreen: React.FC<Props> = ({ route }) => {
     }
   };  
   
-  // Handle Apple Sign-In OAuth flow
+  // 애플 소셜 로그인 처리
   async function onAppleButtonPress() {
     setLoading(true);
     try {
-      // Request Apple authentication with email and name scopes
+      // 애플 인증 요청
       const appleAuthRequestResponse = await appleAuth.performRequest({
         requestedOperation: appleAuth.Operation.LOGIN,
         requestedScopes: [appleAuth.Scope.EMAIL, appleAuth.Scope.FULL_NAME],

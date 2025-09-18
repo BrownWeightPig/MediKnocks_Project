@@ -48,7 +48,7 @@ const micOffIcon = require('../../../../assets/mic_off_one.png');
 const speakerOnIcon = require('../../../../assets/call_sound_on_one.png');
 const speakerOffIcon = require('../../../../assets/call_sound_off_one.png');
 
-// Video stream view component handling participant video layout and controls
+// 영상 스트림 뷰 컴포넌트
 const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
   room,
   layoutSize,
@@ -71,7 +71,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
   const [forceUpdateKey, setForceUpdateKey] = useState(0);
   const previousParticipantIds = useRef<string[]>([]);
 
-  // Filter participants to show only connected/entered ones
+  // 연결된 참가자만 필터링
   const displayableParticipants = room.participants.filter(
     p => p.state === ParticipantState.CONNECTED || p.state === ParticipantState.ENTERED
   );
@@ -82,7 +82,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
 
   const hasRemoteParticipants = remoteParticipants.length > 0;
 
-  // Update grid layout based on participant count
+  // 참가자 수에 따른 그리드 레이아웃 업데이트
   useEffect(() => {
     const participantCount = displayableParticipants.length;
     if (participantCount === 0) {
@@ -99,7 +99,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
     setGridKey(prevKey => prevKey + 1);
   }, [displayableParticipants.length]);
 
-  // Track participant state changes for re-rendering
+  // 참가자 상태 변경 추적
   useEffect(() => {
     const participantStates = displayableParticipants.map(p => ({
       id: p.participantId,
@@ -118,7 +118,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
     ...displayableParticipants.map(p => p.isAudioEnabled)
   ]);
 
-  // Handle video state when minimized/maximized
+  // 최소화/최대화 시 비디오 상태 처리
   useEffect(() => {
     if (localParticipant) {
       if (isMinimized) {
@@ -132,7 +132,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
     }
   }, [isMinimized, localParticipant, onToggleVideo]);
 
-  // Calculate video view sizes based on layout and participant count
+  // 레이아웃과 참가자 수에 따른 비디오 크기 계산
   useEffect(() => {
     const { width, height } = layoutSize;
     
@@ -194,7 +194,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
     );
   }
 
-  // Render local participant video with overlay when video disabled
+  // 로컬 참가자 비디오 렌더링
   const renderLocalParticipant = (isSmall: boolean = false) => {
     if (!localParticipant) return null;
 
@@ -234,7 +234,7 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
     );
   };
 
-  // Render all remote participants with video overlays
+  // 원격 참가자들 비디오 렌더링
   const renderRemoteParticipants = () => {
     return remoteParticipants.map((participant, index) => {
       const isVideoActuallyEnabled = getIsEnabled(participant, localParticipant, 'video');
@@ -367,12 +367,12 @@ const GroupCallVideoStreamView: FC<GroupCallVideoStreamViewProps> = ({
   );
 };
 
-// Check if participant is the local user
+// 로컬 참가자인지 확인
 const isLocalParticipant = (participant: Participant, localParticipant: LocalParticipant | null) => {
   return !!localParticipant && participant.participantId === localParticipant.participantId;
 };
 
-// Get audio/video enabled state for participant
+// 참가자의 오디오/비디오 활성화 상태 확인
 const getIsEnabled = (participant: Participant, localParticipant: LocalParticipant | null, type: 'video' | 'audio') => {
   const isLocal = isLocalParticipant(participant, localParticipant);
   if (type === 'video') {

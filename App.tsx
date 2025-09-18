@@ -16,7 +16,7 @@ import PushNotification from 'react-native-push-notification';
 import GroupChannelListScreen from './src/screens/Main/Chat/GroupChannelListScreen';
 import GroupChannelScreen from './src/screens/Main/Chat/GroupChannelScreen';
 import CreateAccountScreen from './src/screens/Signup/CreateAccountScreen';
-import { ConnectScreen, LoginDetailScreen, ForgotPasswordScreen, PasswordSetScreen } from './src/screens/Login';
+import { ConnectScreen, LoginDetailScreen, ForgotPasswordScreen } from './src/screens/Login';
 import SetProfileScreen from './src/screens/Signup/SetProfileScreen';
 import ChooseClinicScreen from './src/screens/Main/Clinic/ChooseClinicScreen';
 import ProfileScreen from './src/screens/Main/Profile/ProfileScreen';
@@ -42,8 +42,8 @@ import { Shadow } from 'react-native-shadow-2';
 import { BottomTabBar } from '@react-navigation/bottom-tabs';
 global.Buffer = Buffer;
 
-// Server configuration
-export const APP_IP = '3.133.37.25'; //203.241.247.55 //3.133.37.25(AWS)
+// 서버 설정
+export const APP_IP = '3.133.37.25';
 export const APP_PORT = '3500';
 export const AUTH_PORT = '3500';
 
@@ -58,7 +58,7 @@ const BOTTOM_NAV_WIDTH = Math.round(SCREEN_WIDTH * 0.9);
 
 SendbirdCalls.initialize(APP_ID);
 
-// Modal context for managing in-app modals
+// 모달 컨텍스트
 const ModalContext = createContext({
   isModalVisible: false,
   newChannelUrl: null as string | null,
@@ -67,7 +67,7 @@ const ModalContext = createContext({
 });
 
 
-// Create notification channel for push notifications
+// 푸시 알림 채널 생성
 PushNotification.createChannel(
   {
     channelId: 'sound-channel',
@@ -80,23 +80,23 @@ PushNotification.createChannel(
 
 export const useModalContext = () => useContext(ModalContext);
 
-// Bottom tab navigator with custom styling
+// 하단 탭 네비게이터
 const BottomTabNavigator = () => {
   const [hasOngoingConsultation, setHasOngoingConsultation] = useState(false);
   const { userInfo } = useUserContext();
 
-  // Listen to WebSocket status updates
+  // 웹소켓 상태 업데이트 리스닝
   useEffect(() => {
     const handleWebSocketMessage = (message: any) => {
       console.log('[BottomNav] Raw WebSocket message:', JSON.stringify(message));
 
-      // Handle STATUS_UPDATE messages - status is in message.data.status
+      // 상태 업데이트 메시지 처리
       if (message.type === 'STATUS_UPDATE') {
         if (message.data && message.data.status) {
           const status = message.data.status;
           console.log('[BottomNav] Extracted status from data.status:', status);
 
-          // Check if there's an ongoing pre-examination or main consultation
+          // 진행 중인 예진 또는 상담 확인
           const isOngoing =
             status === 'PRE_EXAMINATION_IN_PROGRESS' ||
             status === 'MAIN_CONSULTATION_IN_PROGRESS';
@@ -109,14 +109,14 @@ const BottomTabNavigator = () => {
       }
     };
 
-    // Connect WebSocket if not connected
+    // 웹소켓 연결
     if (!WebSocketManager.isConnected() && userInfo?.email) {
       WebSocketManager.connect(userInfo.email);
     }
 
     WebSocketManager.addMessageHandler(handleWebSocketMessage);
 
-    // Request initial status
+    // 초기 상태 요청
     if (userInfo?.email) {
       setTimeout(() => {
         const statusMessage = {
@@ -267,7 +267,6 @@ const Navigations = () => {
           <Stack.Screen name={Routes.GroupChannel} component={GroupChannelScreen} options={{ headerTitle: ' ', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.EditProfile} component={EditProfileScreen} options={{ headerTitle: 'Profile', headerBackTitle: ' ' }} />
           <Stack.Screen name={Routes.AccountScreen} component={AccountScreen} options={{ headerTitle: 'Account', headerBackTitle: ' ' }} />
-          <Stack.Screen name={Routes.PasswordSet} component={PasswordSetScreen} />
           <Stack.Screen options={{ headerShown: false, headerBackTitle: ' ' }} name={Routes.ChooseClinic} component={BottomTabNavigator} />
           <Stack.Screen options={{ headerShown: false, headerBackTitle: ' ' }} name={Routes.CompleteSignup} component={CompleteSignup} />
           <Stack.Screen options={{ headerShown: false, headerBackTitle: ' ' }} name={Routes.CompletePayment} component={CompletePayment} />
@@ -306,7 +305,7 @@ const App = () => {
   const [newChannelUrl, setNewChannelUrl] = useState<string | null>(null);
   const [isUpdateRequired, setIsUpdateRequired] = useState(false);
 
-  // Check app version compatibility with server
+  // 앱 버전 호환성 체크
   const checkVersion = async () => {
     try {
       console.log('========== VERSION CHECK START ==========');
@@ -346,7 +345,7 @@ const App = () => {
     }
   };
   
-  // Show alert for app update requirement
+  // 업데이트 알림 표시
   const showVersionAlert = () => {
     Alert.alert(
       'Update Required',
@@ -369,14 +368,14 @@ const App = () => {
     );
   };
   
-  // Monitor app state changes for update requirement and WebSocket
+  // 앱 상태 변경 모니터링
   useEffect(() => {
     const handleAppStateChange = (nextAppState: any) => {
       if (nextAppState === 'active' && isUpdateRequired) {
         showVersionAlert();
       }
 
-      // Disconnect WebSocket when app goes to background
+      // 백그라운드 전환 시 웹소켓 연결 해제
       if (nextAppState === 'background' || nextAppState === 'inactive') {
         console.log('App going to background, disconnecting WebSocket');
         WebSocketManager.disconnect();
@@ -387,12 +386,12 @@ const App = () => {
 
     return () => {
       subscription.remove();
-      // Disconnect WebSocket when app is closing
+      // 앱 종료 시 웹소켓 연결 해제
       WebSocketManager.disconnect();
     };
   }, [isUpdateRequired]);
 
-  // Initial version check and app state monitoring
+  // 초기 버전 체크 및 앱 상태 모니터링
   useEffect(() => {
     const handleAppStateChange = async () => {
       if (isUpdateRequired) {
@@ -408,7 +407,7 @@ const App = () => {
     };
   }, [isUpdateRequired]);
 
-  // Modal control functions
+  // 모달 제어 함수
   const showModal = (channelUrl: string) => {
     setNewChannelUrl(channelUrl);
     setIsModalVisible(true);
@@ -428,7 +427,7 @@ const App = () => {
   );
 };
 
-// Initialize app with authentication and configuration
+// 앱 초기화
 const InitializeApp = ({ isLoading, setIsLoading }: { isLoading: boolean, setIsLoading: (value: boolean) => void }) => {
   const { setUserInfo } = useUserContext();
   const navigation = navigationRef.current;
@@ -436,7 +435,7 @@ const InitializeApp = ({ isLoading, setIsLoading }: { isLoading: boolean, setIsL
   const [isAuthComplete, setIsAuthComplete] = useState(false);
 
 
-  // Handle stored credentials and auto-login
+  // 저장된 인증 정보 처리 및 자동 로그인
   useEffect(() => {
     const handleStoredCredentials = async () => {
       try {
@@ -445,7 +444,7 @@ const InitializeApp = ({ isLoading, setIsLoading }: { isLoading: boolean, setIsL
         if (user) {
           console.log('User is logged in:', user.email);
           
-          // Check social login status
+          // 소셜 로그인 상태 확인
           const isSocialLogin = user.providerData.some((provider) => provider.providerId !== 'password');
 
           const response = await axios.post(

@@ -24,13 +24,14 @@ const translationCache: Record<string, Record<string, string>> = {};
 const MAX_RETRY_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 100;
 
-// ⭐️ [수정] 요청하신 특정 단어 번역을 처리하는 헬퍼 함수
+// 커스텀 번역 헬퍼 함수
+// SendBird 번역이 가끔 이상하게 되거나 안되는 부분이 있어서 몇몇 단어는 고정 번역되게 해놓았어요
 const applyCustomTranslations = (text: string, lang: string): string => {
   if (!text) return '';
 
   let modifiedText = text;
 
-  // 2. 한국어(ko)일 경우, 지정된 단어를 고정된 번역으로 교체합니다.
+  // 한국어 번역
   if (lang === 'ko') {
     modifiedText = modifiedText
       .replace(/전문가/gi, '의사')
@@ -51,10 +52,10 @@ const applyCustomTranslations = (text: string, lang: string): string => {
 
   }
   
-  // 3. 일본어(jp)일 경우, 지정된 단어를 고정된 번역으로 교체합니다.
+  // 일본어 번역
   if (lang === 'jp') {
     modifiedText = modifiedText
-      // Medical professionals
+      // 의료 전문가
       .replace(/expert/gi, '医師')
       .replace(/specialist/gi, '医師')
       .replace(/doctor/gi, '医師')
@@ -62,7 +63,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/physician/gi, '医師')
       .replace(/medical professional/gi, '医療従事者')
       
-      // Consultation types
+      // 상담 유형
       .replace(/Pre-examination/gi, '事前診察')
       .replace(/pre-examination/gi, '事前診察')
       .replace(/Pre examination/gi, '事前診察')
@@ -72,7 +73,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/appointment/gi, '予約')
       .replace(/Appointment/gi, '予約')
       
-      // Physical measurements
+      // 신체 측정
       .replace(/Weight/gi, '体重')
       .replace(/weight/gi, '体重')
       .replace(/lbs/gi, 'ポンド')
@@ -86,7 +87,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/inches/gi, 'インチ')
       .replace(/BMI/gi, 'BMI')
       
-      // Lifestyle habits
+      // 생활 습관
       .replace(/Smoke/gi, '喫煙')
       .replace(/smoke/gi, '喫煙')
       .replace(/Smoking/gi, '喫煙')
@@ -96,7 +97,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/drinking/gi, '飲酒')
       .replace(/Drinking/gi, '飲酒')
       
-      // Medical conditions
+      // 의료 상태
       .replace(/Chief Complaints/gi, '主訴')
       .replace(/chief complaints/gi, '主訴')
       .replace(/Chief complaint/gi, '主訴')
@@ -110,7 +111,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/condition/gi, '状態')
       .replace(/Condition/gi, '状態')
       
-      // Medical history
+      // 병력
       .replace(/Past History/gi, '既往歴')
       .replace(/past history/gi, '既往歴')
       .replace(/Past Medical History/gi, '既往歴')
@@ -122,7 +123,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/Family Medical History/gi, '家族の病歴')
       .replace(/family medical history/gi, '家族の病歴')
       
-      // Medications
+      // 약물
       .replace(/Current Medications and Supplements/gi, '現在服用中の薬とサプリメント')
       .replace(/current medications and supplements/gi, '現在服用中の薬とサプリメント')
       .replace(/Current Medications/gi, '現在服用中の薬')
@@ -138,7 +139,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/supplement/gi, 'サプリメント')
       .replace(/Supplement/gi, 'サプリメント')
       
-      // Allergies
+      // 알레르기
       .replace(/Allergies/gi, 'アレルギー')
       .replace(/allergies/gi, 'アレルギー')
       .replace(/Allergy/gi, 'アレルギー')
@@ -146,14 +147,14 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/allergic/gi, 'アレルギー性')
       .replace(/Allergic/gi, 'アレルギー性')
       
-      // Confirmation messages
+      // 확인 메시지
       .replace(/Please confirm if your information is correct/gi, 'あなたの情報が正しいか確認してください')
       .replace(/Please confirm your information/gi, 'あなたの情報を確認してください')
       .replace(/Is this information correct/gi, 'この情報は正しいですか')
       .replace(/Confirm/gi, '確認')
       .replace(/confirm/gi, '確認')
       
-      // Basic responses
+      // 기본 응답
       .replace(/\bYes\b/gi, 'はい')
       .replace(/\byes\b/gi, 'はい')
       .replace(/\bNo\b/gi, 'いいえ')
@@ -166,7 +167,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/Thanks/gi, 'ありがとう')
       .replace(/thanks/gi, 'ありがとう')
       
-      // Pregnancy
+      // 임신
       .replace(/Pregnant/gi, '妊娠')
       .replace(/pregnant/gi, '妊娠')
       .replace(/pregnancy/gi, '妊娠')
@@ -176,7 +177,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/Impossible/gi, '可能性なし')
       .replace(/impossible/gi, '可能性なし')
       
-      // Smoking status
+      // 흡연 상태
       .replace(/Never smoked/gi, '喫煙経験なし')
       .replace(/never smoked/gi, '喫煙経験なし')
       .replace(/Quit smoking/gi, '禁煙済み')
@@ -186,7 +187,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/Former smoker/gi, '元喫煙者')
       .replace(/former smoker/gi, '元喫煙者')
       
-      // Drinking status
+      // 음주 상태
       .replace(/Do not drink/gi, '飲酒しない')
       .replace(/do not drink/gi, '飲酒しない')
       .replace(/Don't drink/gi, '飲酒しない')
@@ -198,7 +199,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/Social drinker/gi, '社交的飲酒')
       .replace(/social drinker/gi, '社交的飲酒')
       
-      // Common medical terms
+      // 일반 의료 용어
       .replace(/pain/gi, '痛み')
       .replace(/Pain/gi, '痛み')
       .replace(/fever/gi, '発熱')
@@ -222,7 +223,7 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/dizziness/gi, 'めまい')
       .replace(/Dizziness/gi, 'めまい')
       
-      // Time expressions
+      // 시간 표현
       .replace(/today/gi, '今日')
       .replace(/Today/gi, '今日')
       .replace(/yesterday/gi, '昨日')
@@ -240,7 +241,6 @@ const applyCustomTranslations = (text: string, lang: string): string => {
       .replace(/night/gi, '夜')
       .replace(/Night/gi, '夜');
   }
-  // 참고: 다른 언어에 대한 규칙이 필요하면 여기에 'else if (lang === 'es')' 등을 추가할 수 있습니다.
 
   return modifiedText;
 };
@@ -256,18 +256,18 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
   const flatListRef = useRef<FlatList<BaseMessage>>(null);
   const isOutgoing = isMyMessage(message, sdk.currentUser?.userId);
 
-  // Clean up TTS on language change
+  // 언어 변경 시 TTS 정리
   useEffect(() => {
     return () => {
-      // Stop Google TTS when language changes
+      // 언어 변경 시 Google TTS 중지
       GoogleTTS.stop().catch(() => {});
     };
   }, [language]);
 
-  // Stop TTS when component unmounts (leaving the page)
+  // 컴포넌트 언마운트 시 TTS 중지
   useEffect(() => {
     return () => {
-      // Clean up Google TTS when leaving the page
+      // 페이지 이탈 시 Google TTS 정리
       GoogleTTS.stop().catch(() => {});
     };
   }, []);
@@ -291,17 +291,16 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
       const translations = translated.translations as Record<string, string> | undefined;
 
       if (translations) {
-        // 캐시에 원본 API 번역 결과 저장
+        // 캐시에 번역 결과 저장
         translationCache[messageId] = translations;
-        // ⭐️ [수정] 현재 언어에 맞는 번역을 가져와서 커스텀 번역 함수를 적용
-        // Sendbird API uses 'ja' for Japanese, but our app uses 'jp'
+        // 현재 언어에 맞는 번역 가져오기 (jp -> ja 변환)
         const apiLanguage = language === 'jp' ? 'ja' : language;
         const currentApiTranslation = translations[apiLanguage] || userMessage.message || '';
         const finalText = applyCustomTranslations(currentApiTranslation, language);
         setTranslatedMessage(finalText);
         console.log(`Attempt ${attempt}: Translation successful for ${messageId}`);
       } else {
-        // ⭐️ [수정] 번역 결과가 없으면 원본 메시지에 커스텀 번역 적용
+        // 번역 결과 없을 시 원본 메시지에 커스텀 번역 적용
         const finalText = applyCustomTranslations(userMessage.message || '', language);
         setTranslatedMessage(finalText);
         console.log(`Attempt ${attempt}: No translations returned for ${messageId}`);
@@ -318,7 +317,7 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
         console.log(`Attempt ${attempt}: Rate limited. Retrying message ${messageId} in ${delay}ms...`);
         setTimeout(() => translateMessageWithRetry(attempt + 1), delay);
       } else {
-         // ⭐️ [수정] 재시도 불가 시 원본 메시지에 커스텀 번역 적용
+        // 재시도 불가 시 원본 메시지에 커스텀 번역 적용
         console.log(`Attempt ${attempt}: Translation failed definitively for ${messageId}. Using original message.`);
         const finalText = applyCustomTranslations(userMessage.message || '', language);
         setTranslatedMessage(finalText);
@@ -336,8 +335,7 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
       const messageId = userMessage.messageId;
       const cachedTranslations = translationCache[messageId];
 
-      // ⭐️ [수정] 캐시를 사용할 때도 커스텀 번역 함수를 적용
-      // Sendbird API uses 'ja' for Japanese, but our app uses 'jp'
+      // 캐시 사용 시에도 커스텀 번역 적용 (jp -> ja 변환)
       const apiLanguage = language === 'jp' ? 'ja' : language;
       if (cachedTranslations && cachedTranslations[apiLanguage]) {
         const finalText = applyCustomTranslations(cachedTranslations[apiLanguage], language);
@@ -347,7 +345,7 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
         translateMessageWithRetry();
       }
     } else {
-      // ⭐️ [수정] 나가는 메시지에도 커스텀 번역 적용 (오타 교정 등)
+      // 송신 메시지에도 커스텀 번역 적용
       const finalText = applyCustomTranslations(originalMessageText, language);
       setTranslatedMessage(finalText);
       setIsLoadingTranslation(false);
@@ -377,14 +375,14 @@ const UserMessageView: React.FC<Props> = ({ message, channel, isFirstMessageOfGr
 
   const handleTTS = async () => {
     if (translatedMessage && !isLoadingTranslation) {
-      // Stop any currently playing TTS
+      // 현재 재생 중인 TTS 중지
       try {
         await GoogleTTS.stop();
       } catch (error) {
-        // Ignore error if nothing was playing
+        // 재생 중인 것이 없으면 에러 무시
       }
 
-      // Use Google TTS for all languages
+      // 모든 언어에 Google TTS 사용
       try {
         console.log(`Using Google TTS for ${language}`);
         await GoogleTTS.speak(translatedMessage, language);

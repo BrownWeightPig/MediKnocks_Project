@@ -1,4 +1,4 @@
-// Password update success screen with animated confirmation
+// 비밀번호 변경 완료 화면
 import React from 'react';
 import { View, Text, Image, TouchableOpacity, StyleSheet, Dimensions } from 'react-native';
 import { useAppNavigation, Routes } from '../../../libs/navigation';
@@ -11,7 +11,7 @@ const CompleteAccount: React.FC = () => {
   const { navigation } = useAppNavigation();
   const { language } = useLanguage();
 
-  // Navigate back to profile screen
+  // 프로필 화면으로 돌아가기
   const handleBackToProfile = () => {
     navigation.navigate(Routes.Profile);
   };

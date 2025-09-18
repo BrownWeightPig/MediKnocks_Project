@@ -10,7 +10,7 @@ import {rootContextRef} from '../contexts/RootContext';
 import {runWithRetry} from './utils';
 import {ConnectionState} from '@sendbird/chat';
 
-// 모든 알림 수신 시 글로벌 로깅
+// 포그라운드 알림 수신 처리
 messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
   console.log('========================================');
   console.log('🔔🔔🔔 알림 수신됨 (Foreground) 🔔🔔🔔');
@@ -54,9 +54,7 @@ class NotificationOpenHandler {
     });
   }
 
-  /**
-   * It handles the initial notifications. (When the app is launched by tapping the notification)
-   * */
+  // 앱이 종료된 상태에서 알림 탭으로 실행됐을 때 처리
   public startOnAppOpened() {
     if (Platform.OS === 'ios') {
       PushNotificationIOS.getInitialNotification().then(async notification => {
@@ -69,18 +67,16 @@ class NotificationOpenHandler {
     }
 
     if (Platform.OS === 'android') {
-      // NOOP
+      // Android는 별도 처리 없음
     }
   }
 
-  /**
-   * It handles the pressed notifications while in foreground.
-   * */
+  // 포그라운드 상태에서 알림 탭 처리
   public startOnForeground(): Unsubscribe {
     const unsubscribes: Unsubscribe[] = [];
     
     if (Platform.OS === 'ios') {
-      // FCM 메시지 핸들러
+      // FCM 메시지 수신 처리
       const messageUnsubscribe = messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
         console.log('========================================');
         console.log('📱 iOS Foreground - Sendbird Notification Received');
@@ -104,7 +100,7 @@ class NotificationOpenHandler {
           
           const currentRoute = navigationRef.getCurrentRoute();
           
-          // 현재 화면이 GroupChannel이고 같은 채널을 보고 있는 경우 알림 표시하지 않음
+          // 같은 채널을 보고 있으면 알림 표시 안 함
           if (currentRoute?.name === Routes.GroupChannel) {
             const params = currentRoute.params as { channelUrl: string };
             if (params.channelUrl === sendbird.channel.channel_url) {
@@ -113,19 +109,19 @@ class NotificationOpenHandler {
             }
           }
           
-          // 다른 화면이거나 다른 채널을 보고 있을 때는 알림 표시
+          // 다른 화면에서는 알림 표시
           console.log('🔔 Displaying notification to user...');
           await PushNotificationIOS.addNotificationRequest({
             id: String(sendbird.message_id),
             title: sendbird.sender?.name || 'New Message',
             body: sendbird.message,
-            sound: '', // 소리 제거 (빈 문자열)
+            sound: '',
             userInfo: message.data,
           });
         }
       });
   
-      // 로컬 알림 클릭 이벤트 핸들러
+      // 로컬 알림 클릭 처리
       const notificationUnsubscribe = () => {
         PushNotificationIOS.addEventListener('localNotification', async notification => {
           const data = notification.getData();
@@ -160,12 +156,10 @@ class NotificationOpenHandler {
   }
   
 
-  /**
-   * It handles the received, pressed notifications while in background.
-   * */
+  // 백그라운드 상태에서 알림 처리
   public startOnBackground() {
     if (Platform.OS === 'ios') {
-      // NOOP
+      // iOS는 별도 처리 없음
     }
 
     if (Platform.OS === 'android') {
@@ -202,7 +196,7 @@ class NotificationOpenHandler {
         }
       });
 
-      // Add foreground message handler
+      // 포그라운드 메시지 핸들러 추가
       messaging().onMessage(async (message: FirebaseMessagingTypes.RemoteMessage) => {
         console.log('========================================');
         console.log('📱 Android Foreground - Sendbird Notification Received');
@@ -234,7 +228,7 @@ class NotificationOpenHandler {
     const currentRoute = navigationRef.getCurrentRoute()?.name;
     const isGroupChannelScreen = currentRoute === Routes.GroupChannel;
   
-    // GroupChannelScreen에서 알림 표시 생략
+    // 채팅 화면에서는 알림 표시 안 함
     if (isGroupChannelScreen) return;
   
     await Notifee.displayNotification({
@@ -259,16 +253,14 @@ class NotificationOpenHandler {
         id: String(sendbird.message_id),
         title: `${sendbird.sender?.name}`,
         body: sendbird.message,
-        sound: '', // iOS 소리 제거 (빈 문자열)
+        sound: '',
         userInfo: data,
       });
     }
   }
 }  
 export const notificationHandler = new NotificationOpenHandler({
-  /**
-   * Handle the case where the notification popup is tapped while in the "quit state"
-   * */
+  // 앱 종료 상태에서 알림 탭 처리
   onAppOpened: async payload => {
     console.log('========================================');
     console.log('🚀 Notification Tapped - App Opened from Quit State');
@@ -278,9 +270,7 @@ export const notificationHandler = new NotificationOpenHandler({
     console.log('========================================');
     navigateToChannel(payload);
   },
-  /**
-   * Handle the case where the notification popup is tapped while in the "foreground"
-   * */
+  // 포그라운듌드에서 알림 탭 처리
   onForeground: async payload => {
     console.log('========================================');
     console.log('👆 Notification Tapped - App in Foreground');
@@ -290,9 +280,7 @@ export const notificationHandler = new NotificationOpenHandler({
     console.log('========================================');
     navigateToChannel(payload);
   },
-  /**
-   * Handle the case where the notification popup is tapped while in the "background"
-   * */
+  // 백그라운드에서 알림 탭 처리
   onBackground: async payload => {
     console.log('========================================');
     console.log('📲 Notification Tapped - App in Background');

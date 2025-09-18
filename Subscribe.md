@@ -48,10 +48,47 @@ MediKnocks - 의료 상담 모바일 애플리케이션 (React Native)
 
 #### /src/contexts/
 전역 상태 관리 (Context API)
-- `RootContext.tsx` - SendBird SDK 초기화 및 관리
-- `UserContext.tsx` - 사용자 정보 관리
-- `LanguageContext.tsx` - 다국어 설정 (en, es, ko, jp)
-- `ModalContext.tsx` - 모달 상태 관리
+
+**1. `RootContext.tsx` - SendBird SDK 초기화 및 관리**
+   - SendBird Chat SDK 초기화 및 연결 관리
+   - 현재 사용자 정보 저장 및 업데이트
+   - SDK 인스턴스 전역 제공
+   - 주요 기능:
+     - `sdk`: SendBird SDK 인스턴스
+     - `user`: 현재 접속한 사용자 정보
+     - `setUser`: 사용자 정보 업데이트
+   - RootProvider로 앱 전체를 감싸서 SDK 접근 가능
+
+**2. `UserContext.tsx` - 사용자 정보 관리**
+   - 사용자 프로필 정보 전역 상태 관리
+   - UserInfo 인터페이스:
+     - `email`: 사용자 이메일
+     - `firstName`, `lastName`: 이름
+     - `birth`, `gender`: 생년월일, 성별
+     - `address`, `city`, `state`, `zipCode`: 주소 정보
+     - `phoneNumber`: 전화번호
+     - `medication`, `adverseDrugEffect`: 약물 정보
+     - `isSocialLogin`: 소셜 로그인 여부
+     - `SelectMedicalDepName`: 선택한 진료과
+     - `medicalHistory`: 의료 기록
+   - UserProvider로 사용자 정보 전역 접근 가능
+
+**3. `LanguageContext.tsx` - 다국어 설정**
+   - 4개 언어 지원: 영어(en), 스페인어(es), 한국어(ko), 일본어(jp)
+   - AsyncStorage에 언어 설정 저장
+   - 주요 기능:
+     - `language`: 현재 선택된 언어
+     - `setLanguage`: 언어 변경 함수
+   - 앱 시작 시 저장된 언어 설정 자동 로드
+   - 언어 변경 시 AsyncStorage에 자동 저장
+
+**4. `ModalContext.tsx` - 모달 상태 관리**
+   - 전역 모달 표시 상태 제어
+   - 주요 기능:
+     - `modalVisible`: 모달 표시 여부
+     - `setModalVisible`: 모달 상태 변경
+   - GlobalModal 컴포넌트와 연동
+   - 여러 화면에서 공통 모달 사용 가능
 
 #### /src/components/
 재사용 가능한 컴포넌트

@@ -44,7 +44,7 @@ const translations = {
   },
 };
 
-// Helper Functions
+// 파일의 양식 설정
 const isVideoType = (type?: string): boolean => {
     if (!type) return false;
     return getFileType(type) === 'video';
@@ -79,14 +79,13 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
 
   const isOutgoing = isMyMessage(message, sdk.currentUser?.userId);
 
-  // Debug log to see all incoming file messages
   if (!isOutgoing && message.name) {
     console.log('[FileMessageView] Incoming message with name:', message.name, 'url:', message.url, 'type:', message.type);
   }
   const [imagePreviewSize, setImagePreviewSize] = useState<{ width: number; height: number }>({ width: 230, height: 230 });
   const { navigation } = useAppNavigation<Routes.GroupChannel>();
   
-  // 동영상 길이 관련 상태만 남김
+  // 동영상 길이 상태
   const [videoDuration, setVideoDuration] = useState<number>(0);
   const videoRef = useRef<Video>(null);
 
@@ -105,7 +104,7 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
 
   const messageTime = new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-  // 동영상 로드 완료 시 호출되는 함수 (숨겨진 비디오 컴포넌트용)
+  // 동영상 로드 완료 시 호출
   const onVideoDurationLoad = (data: any) => {
     const duration = data.duration;
     if (duration && duration > 0) {
@@ -149,7 +148,7 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
     );
   }
 
-  // Handle prescription button
+  // 처방전 버튼 처리
   if (!isOutgoing && message.name === 'prescription_btn') {
     return (
       <View style={styles.paymentWrapperSpecialButtons}>
@@ -178,7 +177,8 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
     );
   }
 
-  // Handle prescription PDF files (files starting with prescription_)
+  // 처방전 PDF 파일 처리 (prescription_로 시작하는 파일)
+  // 웹에서 진료 완료시 처방전을 pdf파일로 전송
   if (!isOutgoing && message.name && message.name.startsWith('prescription_') && message.type === 'application/pdf') {
     return (
       <View style={styles.paymentWrapperSpecialButtons}>
@@ -212,12 +212,12 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
     const _isImageType = isImageType(message.type);
     const _isVideoType = isVideoType(message.type);
 
-    // ⭐️ Click is only enabled for incoming messages that are media types
+    // 미디어 타입의 수신 메시지만 클릭 가능
     const isClickable = !isOutgoing && (_isImageType || _isVideoType);
 
-    // ⭐️ [수정] 전송 상태(로딩, 완료, 실패)를 렌더링하는 로직
+    // 전송 상태 렌더링
     const renderMessageStatus = () => {
-        if (!isOutgoing) return null; // 수신 메시지에는 상태를 표시하지 않음
+        if (!isOutgoing) return null; // 수신 메시지는 상태 표시 안함
         
         return (
             <View style={styles.statusContainer}>
@@ -236,11 +236,11 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
     if (_isImageType) {
       return (
         <View style={[styles.messageRow, { justifyContent: messageAlignment }]}>
-          {/* ⭐️ [수정] 새로운 상태 렌더링 함수를 사용합니다. */}
+          {/* 상태 렌더링 */}
           {renderMessageStatus()}
           <TouchableOpacity
             disabled={!isClickable}
-            onPress={() => onPress(message)} // ⭐️ MODIFIED: Directly call prop
+            onPress={() => onPress(message)}
             style={[styles.imageContainer, isOutgoing ? styles.outgoingImage : styles.incomingImage]}
           >
             <Image
@@ -254,16 +254,16 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
       );
     }
     else {
-      // For non-image files, only media types are clickable to open the modal. Others use the onPress prop for default behavior (like Linking).
+      // 이미지가 아닌 파일의 경우 미디어 타입만 클릭 가능
       const isMediaClickable = !isOutgoing && (_isImageType || _isVideoType);
 
       return (
         <View style={[styles.messageRow, { justifyContent: messageAlignment }]}>
-           {/* ⭐️ [수정] 새로운 상태 렌더링 함수를 사용합니다. */}
+           {/* 상태 렌더링 */}
            {renderMessageStatus()}
           <TouchableOpacity
-            disabled={!isMediaClickable && isOutgoing} // Disable for outgoing, and for incoming non-media
-            onPress={() => onPress(message)} // ⭐️ MODIFIED: Directly call prop
+            disabled={!isMediaClickable && isOutgoing} // 송신 메시지와 미디어가 아닌 수신 메시지는 비활성화
+            onPress={() => onPress(message)}
             style={[ styles.fileMessageContainer, isOutgoing ? styles.outgoingFile : styles.incomingFile ]}
           >
             <View style={styles.iconContainer}>
@@ -298,7 +298,6 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
 
   return (
     <>
-      {/* ⭐️ ADD: Hidden video component to fetch duration */}
       {isVideoType(message.type) && videoDuration === 0 && (
           <Video
               ref={videoRef}
@@ -314,13 +313,11 @@ const FileMessageView: React.FC<Props> = ({ message, channel, onPress, onPressPr
         {!isOutgoing && isFirstMessageOfGroup && ( <Image source={{ uri: message.sender?.profileUrl }} style={styles.profileImage} /> )}
         <View style={styles.messageContent}>{renderFileMessage()}</View>
       </View>
-      
-      {/* ⭐️ REMOVED: The Modal component is no longer here */}
     </>
   );
 };
 
-// ... (기존 스타일은 그대로 유지)
+// 스타일 정의
 const styles = StyleSheet.create({
     hiddenVideo: {
         width: 0,
@@ -356,7 +353,7 @@ const styles = StyleSheet.create({
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 1,
-        position: 'relative', // 동영상 duration 배지를 위해 추가
+        position: 'relative',
     },
     videoDurationBadge: {
         position: 'absolute',

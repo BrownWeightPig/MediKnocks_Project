@@ -1,4 +1,4 @@
-// Help screen with FAQ section and search functionality
+// 도움말 화면
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions, PixelRatio, TextInput, Image } from 'react-native';
 import { useLanguage } from '../../../../contexts/LanguageContext';
@@ -21,7 +21,7 @@ const HelpScreen: React.FC = () => {
   const { language } = useLanguage();
   const { navigation } = useAppNavigation();
 
-  // Handle Android back button navigation
+  // 안드로이드 뒤로가기 버튼 처리
   useEffect(() => {
     const backAction = () => {
       navigation.goBack();
@@ -176,12 +176,12 @@ const HelpScreen: React.FC = () => {
   const [openQuestion, setOpenQuestion] = useState<string | null>(null);
   const [searchText, setSearchText] = useState('');
 
-  // Toggle FAQ question expansion
+  // FAQ 질문 펼치기/접기
   const handleItemPress = (question: string) => {
     setOpenQuestion((prevQuestion) => (prevQuestion === question ? null : question));
   };
 
-  // Filter FAQ topics based on search input
+  // 검색어로 FAQ 필터링
   const filteredTopics = content.items.map((topic) => {
     const filteredItems = topic.questions.filter((item) =>
       item.question.toLowerCase().includes(searchText.toLowerCase())

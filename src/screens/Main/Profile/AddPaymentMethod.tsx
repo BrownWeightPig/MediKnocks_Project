@@ -27,13 +27,81 @@ const AddPaymentMethod: React.FC = () => {
   const [cardDetails, setCardDetails] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
+  // 다국어 텍스트
+  const texts = {
+    en: {
+      enterCardDetails: "Enter Card Details",
+      cardPlaceholder: "4242 4242 4242 4242",
+      expiryPlaceholder: "MM/YY",
+      cvcPlaceholder: "CVC",
+      addPaymentMethod: "+ Add Payment Method",
+      incompleteTitle: "Incomplete Details",
+      incompleteMessage: "Please enter complete card details",
+      error: "Error",
+      success: "Success",
+      successMessage: "Payment method added successfully",
+      duplicateTitle: "Duplicate Card",
+      duplicateMessage: "This card is already saved",
+      failedMessage: "Failed to add payment method",
+      ok: "OK",
+    },
+    ko: {
+      enterCardDetails: "카드 정보 입력",
+      cardPlaceholder: "4242 4242 4242 4242",
+      expiryPlaceholder: "MM/YY",
+      cvcPlaceholder: "CVC",
+      addPaymentMethod: "+ 결제 수단 추가",
+      incompleteTitle: "정보 미완성",
+      incompleteMessage: "카드 정보를 모두 입력해주세요",
+      error: "오류",
+      success: "성공",
+      successMessage: "결제 수단이 성공적으로 추가되었습니다",
+      duplicateTitle: "중복된 카드",
+      duplicateMessage: "이미 등록된 카드입니다",
+      failedMessage: "결제 수단 추가에 실패했습니다",
+      ok: "확인",
+    },
+    es: {
+      enterCardDetails: "Ingrese Detalles de Tarjeta",
+      cardPlaceholder: "4242 4242 4242 4242",
+      expiryPlaceholder: "MM/AA",
+      cvcPlaceholder: "CVC",
+      addPaymentMethod: "+ Agregar Método de Pago",
+      incompleteTitle: "Detalles Incompletos",
+      incompleteMessage: "Por favor ingrese todos los detalles de la tarjeta",
+      error: "Error",
+      success: "Éxito",
+      successMessage: "Método de pago agregado exitosamente",
+      duplicateTitle: "Tarjeta Duplicada",
+      duplicateMessage: "Esta tarjeta ya está guardada",
+      failedMessage: "Error al agregar método de pago",
+      ok: "OK",
+    },
+    jp: {
+      enterCardDetails: "カード情報を入力",
+      cardPlaceholder: "4242 4242 4242 4242",
+      expiryPlaceholder: "MM/YY",
+      cvcPlaceholder: "CVC",
+      addPaymentMethod: "+ 支払い方法を追加",
+      incompleteTitle: "不完全な詳細",
+      incompleteMessage: "カード情報をすべて入力してください",
+      error: "エラー",
+      success: "成功",
+      successMessage: "支払い方法が正常に追加されました",
+      duplicateTitle: "重複したカード",
+      duplicateMessage: "このカードはすでに保存されています",
+      failedMessage: "支払い方法の追加に失敗しました",
+      ok: "OK",
+    },
+  };
+
+  const currentTexts = texts[language] || texts.en;
+
   const handleAddPaymentMethod = async () => {
     if (!cardDetails?.complete) {
       Alert.alert(
-        language === 'en' ? 'Incomplete Details' : '정보 미완성',
-        language === 'en'
-          ? 'Please enter complete card details'
-          : '카드 정보를 모두 입력해주세요'
+        currentTexts.incompleteTitle,
+        currentTexts.incompleteMessage
       );
       return;
     }
@@ -64,7 +132,7 @@ const AddPaymentMethod: React.FC = () => {
 
       if (error) {
         Alert.alert(
-          language === 'en' ? 'Error' : '오류',
+          currentTexts.error,
           error.message
         );
         setLoading(false);
@@ -99,13 +167,11 @@ const AddPaymentMethod: React.FC = () => {
         }
 
         Alert.alert(
-          language === 'en' ? 'Success' : '성공',
-          language === 'en'
-            ? 'Payment method added successfully'
-            : '결제 수단이 성공적으로 추가되었습니다',
+          currentTexts.success,
+          currentTexts.successMessage,
           [
             {
-              text: 'OK',
+              text: currentTexts.ok,
               onPress: () => {
                 navigation.goBack();
               },
@@ -116,13 +182,11 @@ const AddPaymentMethod: React.FC = () => {
     } catch (error: any) {
       if (error.response?.status === 409) {
         Alert.alert(
-          language === 'en' ? 'Duplicate Card' : '중복된 카드',
-          language === 'en'
-            ? 'This card is already saved'
-            : '이미 등록된 카드입니다',
+          currentTexts.duplicateTitle,
+          currentTexts.duplicateMessage,
           [
             {
-              text: 'OK',
+              text: currentTexts.ok,
               onPress: () => {
                 navigation.goBack();
               },
@@ -131,10 +195,8 @@ const AddPaymentMethod: React.FC = () => {
         );
       } else {
         Alert.alert(
-          language === 'en' ? 'Error' : '오류',
-          language === 'en'
-            ? 'Failed to add payment method'
-            : '결제 수단 추가에 실패했습니다'
+          currentTexts.error,
+          currentTexts.failedMessage
         );
       }
     } finally {
@@ -146,15 +208,15 @@ const AddPaymentMethod: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.cardDetailsContainer}>
-          <Text style={styles.enterCardDetailsText}>Enter Card Details</Text>
+          <Text style={styles.enterCardDetailsText}>{currentTexts.enterCardDetails}</Text>
 
           <View style={styles.cardFieldContainer}>
             <CardField
               postalCodeEnabled={false}
               placeholders={{
-                number: '4242 4242 4242 4242',
-                expiry: 'MM/YY',
-                cvc: 'CVC',
+                number: currentTexts.cardPlaceholder,
+                expiry: currentTexts.expiryPlaceholder,
+                cvc: currentTexts.cvcPlaceholder,
               }}
               cardStyle={{
                 backgroundColor: '#FFFFFF',
@@ -181,7 +243,7 @@ const AddPaymentMethod: React.FC = () => {
             {loading ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.addCardButtonText}>+ Add Payment Method</Text>
+              <Text style={styles.addCardButtonText}>{currentTexts.addPaymentMethod}</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -208,6 +270,7 @@ const styles = StyleSheet.create({
     color: '#2F3637',
     fontFamily: 'Figtree-Regular',
     marginBottom: 20,
+    lineHeight: 20,
   },
   cardFieldContainer: {
     borderWidth: 2,
@@ -245,6 +308,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 20,
     fontFamily: 'Figtree-Regular',
+    lineHeight: 24,
   },
   addCardButtonDisabled: {
     opacity: 0.6,

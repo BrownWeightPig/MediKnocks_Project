@@ -1,4 +1,4 @@
-// User profile screen with menu options for account management
+// 프로필 화면
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ToastAndroid, 
@@ -40,7 +40,7 @@ const ProfileScreen: React.FC = () => {
   const [name, setName] = useState(`${userInfo.firstName} ${userInfo.lastName}`);
   const [email, setEmail] = useState(userInfo.email);
 
-  // Handle double back press to exit app
+  // 두 번 누르면 앱 종료
   useEffect(() => {
     const backAction = () => {
       if (backPressCount.current === 1) {
@@ -85,7 +85,7 @@ const ProfileScreen: React.FC = () => {
     navigation.navigate(Routes.EditProfile);
   };
 
-  // Handle user logout with push token cleanup
+  // 로그아웃 처리
   const handleLogout = async () => {
     await checkRingerModeAndVibrate();
     logger.log('try disconnect');
@@ -143,7 +143,7 @@ const ProfileScreen: React.FC = () => {
   const openModal = () => setModalVisible(true);
   const closeModal = () => setModalVisible(false);
 
-  // Check device ringer mode and trigger vibration
+  // 기기 벨소리 모드 확인 및 진동
   const checkRingerModeAndVibrate = async () => {
     if (Platform.OS === 'android') {
       try {

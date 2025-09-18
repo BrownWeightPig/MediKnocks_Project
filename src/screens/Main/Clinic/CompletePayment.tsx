@@ -1,4 +1,4 @@
-// Payment completion confirmation screen with sound and vibration feedback
+// 결제 완료 화면
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Dimensions, PixelRatio, Platform, Vibration, NativeModules } from 'react-native';
 import { useAppNavigation, Routes } from '../../../libs/navigation';
@@ -37,7 +37,7 @@ const CompletePayment: React.FC = () => {
 
   const currentTexts = texts[language];
 
-  // Play completion sound
+  // 완료 사운드 재생
   const playSound = () => {
     Sound.setCategory('Playback');
     const soundName = Platform.OS === 'android' ? 'complete_payment.mp3' : 'complete_payment.mp3';
@@ -59,7 +59,7 @@ const CompletePayment: React.FC = () => {
     return sound;
   };
 
-  // Handle notification based on platform and ringer mode
+  // 플랫폼별 알림 처리
   useEffect(() => {
     let sound: Sound | undefined;
 
@@ -98,7 +98,7 @@ const CompletePayment: React.FC = () => {
     };
   }, []);
 
-  // Navigate to channel list on OK button press
+  // 확인 버튼 클릭 처리
   const handleOkPress = () => {
     navigation.navigate(Routes.GroupChannelList);
   };

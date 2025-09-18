@@ -22,7 +22,7 @@ type ForgotPasswordScreenProps = {
   navigation: ReturnType<typeof useAppNavigation>;
 };
 
-// Screen for password reset via email
+// 이메일로 비밀번호 재설정 화면
 const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = () => {
   const { navigation } = useAppNavigation();
   const { language } = useLanguage();
@@ -31,13 +31,13 @@ const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = () => {
   const [emailError, setEmailError] = useState<string>('');
   const [emailFocused, setEmailFocused] = useState<boolean>(false);
 
-  // Basic email format validation
+  // 기본 이메일 형식 검증
   const validateEmail = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
     return emailRegex.test(email);
   };
 
-  // Send password reset email if user exists in database
+  // 데이터베이스에 사용자가 존재하면 비밀번호 재설정 이메일 발송
   const handleContinue = async () => {
     if (!validateEmail(email)) {
       setEmailError(
@@ -51,7 +51,7 @@ const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = () => {
     setEmailError('');
   
     try {
-      // Check if email is registered in database
+      // 데이터베이스에 이메일이 등록되어 있는지 확인
       const response = await axios.post(
         `http://${APP_IP}:${APP_PORT}/SocialLogin`,
         { email: email.trim() },
@@ -72,7 +72,7 @@ const ForgotPasswordScreen: React.FC<ForgotPasswordScreenProps> = () => {
         return;
       }
   
-      // Send Firebase password reset email
+      // Firebase 비밀번호 재설정 이메일 발송
       await sendResetPasswordEmail(email.trim());
       Alert.alert(
         language === 'en' ? 'Email Sent' : 

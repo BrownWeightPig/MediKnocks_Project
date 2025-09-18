@@ -17,7 +17,7 @@ import {
 import { Dropdown } from 'react-native-element-dropdown';
 import axios from 'axios';
 import { useUserContext } from '../contexts/UserContext';
-import { useLanguage } from '../contexts/LanguageContext'; // LanguageContext import
+import { useLanguage } from '../contexts/LanguageContext';
 import { APP_IP, APP_PORT } from '../../App';
 
 export interface EmrData {
@@ -39,7 +39,7 @@ export interface EmrData {
   _id?: string;
 }
 
-// 번역 객체 정의
+// 다국어 번역
 const translations = {
   en: {
     title: "Your Previous Information",
@@ -58,7 +58,7 @@ const translations = {
     save: "Save",
     noDataAvailable: "No previous information available to edit.",
     allFieldsEmpty: "All available fields are currently empty.",
-    // Dropdown options
+    // 드롭다운 옵션
     neverSmoked: "Never smoked",
     quitSmoking: "Quit smoking",
     currentlySmoking: "Currently smoking",
@@ -67,7 +67,7 @@ const translations = {
     drinkFrequently: "Drink frequently",
     possible: "Possible",
     impossible: "Impossible",
-    // Placeholders
+    // 플레이스홀더
     selectSmokeStatus: "Select smoke status",
     selectAlcoholStatus: "Select alcohol status",
     selectPregnancyStatus: "Select pregnancy status",
@@ -75,7 +75,7 @@ const translations = {
     describeFamilyHistory: "Describe family medical history",
     listMedications: "List medications",
     listAllergies: "List allergies",
-    // Alert messages
+    // 알림 메시지
     errorTitle: "Error",
     saveErrorTitle: "Save Error",
     saveFailedTitle: "Save Failed",
@@ -106,7 +106,7 @@ const translations = {
     save: "Guardar",
     noDataAvailable: "No hay información anterior disponible para editar.",
     allFieldsEmpty: "Todos los campos disponibles están actualmente vacíos.",
-    // Dropdown options
+    // 드롭다운 옵션
     neverSmoked: "Nunca ha fumado",
     quitSmoking: "Dejó de fumar",
     currentlySmoking: "Actualmente fuma",
@@ -115,7 +115,7 @@ const translations = {
     drinkFrequently: "Bebe frecuentemente",
     possible: "Posible",
     impossible: "Imposible",
-    // Placeholders
+    // 플레이스홀더
     selectSmokeStatus: "Seleccionar estado de fumador",
     selectAlcoholStatus: "Seleccionar estado de alcohol",
     selectPregnancyStatus: "Seleccionar estado de embarazo",
@@ -123,7 +123,7 @@ const translations = {
     describeFamilyHistory: "Describir historial médico familiar",
     listMedications: "Listar medicamentos",
     listAllergies: "Listar alergias",
-    // Alert messages
+    // 알림 메시지
     errorTitle: "Error",
     saveErrorTitle: "Error de Guardado",
     saveFailedTitle: "Guardado Fallido",
@@ -154,7 +154,7 @@ const translations = {
     save: "저장",
     noDataAvailable: "편집할 수 있는 이전 정보가 없습니다.",
     allFieldsEmpty: "사용 가능한 모든 필드가 현재 비어 있습니다.",
-    // Dropdown options
+    // 드롭다운 옵션
     neverSmoked: "흡연 경험 없음",
     quitSmoking: "금연함",
     currentlySmoking: "현재 흡연 중",
@@ -163,7 +163,7 @@ const translations = {
     drinkFrequently: "자주 음주",
     possible: "가능성 있음",
     impossible: "가능성 없음",
-    // Placeholders
+    // 플레이스홀더
     selectSmokeStatus: "흡연 상태 선택",
     selectAlcoholStatus: "음주 상태 선택",
     selectPregnancyStatus: "임신 상태 선택",
@@ -171,7 +171,7 @@ const translations = {
     describeFamilyHistory: "가족 병력 설명",
     listMedications: "복용 중인 약물 목록",
     listAllergies: "알레르기 목록",
-    // Alert messages
+    // 알림 메시지
     errorTitle: "오류",
     saveErrorTitle: "저장 오류",
     saveFailedTitle: "저장 실패",
@@ -202,7 +202,7 @@ const translations = {
     save: "保存",
     noDataAvailable: "編集可能な以前の情報がありません。",
     allFieldsEmpty: "利用可能なすべてのフィールドが現在空です。",
-    // Dropdown options
+    // 드롭다운 옵션
     neverSmoked: "喫煙経験なし",
     quitSmoking: "禁煙済み",
     currentlySmoking: "現在喫煙中",
@@ -211,7 +211,7 @@ const translations = {
     drinkFrequently: "頻繁に飲酒",
     possible: "可能性あり",
     impossible: "可能性なし",
-    // Placeholders
+    // 플레이스홀더
     selectSmokeStatus: "喫煙状態を選択",
     selectAlcoholStatus: "飲酒状態を選択",
     selectPregnancyStatus: "妊娠状態を選択",
@@ -219,7 +219,7 @@ const translations = {
     describeFamilyHistory: "家族の病歴を説明",
     listMedications: "服用中の薬のリスト",
     listAllergies: "アレルギーのリスト",
-    // Alert messages
+    // 알림 메시지
     errorTitle: "エラー",
     saveErrorTitle: "保存エラー",
     saveFailedTitle: "保存失敗",
@@ -235,56 +235,44 @@ const translations = {
   },
 };
 
-// 서버에서 받아오는 다국어 값들을 표준 영어 값으로 매핑하는 함수
+// 서버 값을 표준 영어 값으로 매핑
 const mapServerValueToStandardValue = (serverValue: string, fieldType: 'smoke' | 'alcohol' | 'pregnancy'): string => {
   const mappings: { [key: string]: { [key: string]: string } } = {
     smoke: {
-      // 영어
       'Never smoked': 'Never smoked',
       'Quit smoking': 'Quit smoking', 
       'Currently smoking': 'Currently smoking',
-      // 스페인어
       'Nunca ha fumado': 'Never smoked',
       'Dejó de fumar': 'Quit smoking',
       'Actualmente fuma': 'Currently smoking',
-      // 한국어
       '흡연 경험 없음': 'Never smoked',
       '금연함': 'Quit smoking',
       '현재 흡연 중': 'Currently smoking',
-      // 일본어
       '喫煙経験なし': 'Never smoked',
       '禁煙済み': 'Quit smoking',
       '現在喫煙中': 'Currently smoking',
     },
     alcohol: {
-      // 영어
       'Do not drink': 'Do not drink',
       'Drink occasionally': 'Drink occasionally',
       'Drink frequently': 'Drink frequently',
-      // 스페인어
       'No bebe': 'Do not drink',
       'Bebe ocasionalmente': 'Drink occasionally',
       'Bebe frecuentemente': 'Drink frequently',
-      // 한국어
       '음주 안 함': 'Do not drink',
       '가끔 음주': 'Drink occasionally',
       '자주 음주': 'Drink frequently',
-      // 일본어
       '飲酒しない': 'Do not drink',
       '時々飲酒': 'Drink occasionally',
       '頻繁に飲酒': 'Drink frequently',
     },
     pregnancy: {
-      // 영어
       'Possible': 'Possible',
       'Impossible': 'Impossible',
-      // 스페인어
       'Posible': 'Possible',
       'Imposible': 'Impossible',
-      // 한국어
       '가능성 있음': 'Possible',
       '가능성 없음': 'Impossible',
-      // 일본어
       '可能性あり': 'Possible',
       '可能性なし': 'Impossible',
     }
@@ -343,14 +331,14 @@ const PreviousInfoModal: React.FC<Props> = ({
   onSaveAttemptFinished,
 }) => {
   const { userInfo } = useUserContext();
-  const { language } = useLanguage(); // LanguageContext 사용
+  const { language } = useLanguage(); // 언어 컨텍스트 사용
   const userEmail = userInfo.email;
   const isUserFemale = userInfo.gender?.toLowerCase() === 'female';
 
-  // 현재 언어에 따른 번역 가져오기
+  // 현재 언어별 번역 가져오기
   const t = translations[language];
 
-  // 드롭다운 옵션들을 번역에 따라 동적으로 생성
+  // 드롭다운 옵션 동적 생성
   const SMOKE_OPTIONS: OptionType[] = [
     { label: t.neverSmoked, value: "Never smoked" },
     { label: t.quitSmoking, value: "Quit smoking" },
@@ -374,7 +362,7 @@ const PreviousInfoModal: React.FC<Props> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldsToRender, setFieldsToRender] = useState<FieldConfig[]>([]);
 
-  // 기본 필드 구조 정의 (번역된 라벨 사용)
+  // 기본 필드 구조 정의
   const baseFieldsToRender: FieldConfig[] = [
     { type: 'unit', label: t.weight, fieldName: "user_weight", unit: t.lbs, placeholder: "" },
     { type: 'height', label: t.height },
@@ -458,7 +446,7 @@ const PreviousInfoModal: React.FC<Props> = ({
           }
 
           if (isUserFemale) {
-              // 서버에서 받은 값을 표준 영어 값으로 변환
+              // 임신 가능성 값 매핑
               const mappedPregnancyValue = mapServerValueToStandardValue(emrDetailsToSet.pregnancy || '', 'pregnancy');
               if (!PREGNANCY_OPTIONS.some(option => option.value === mappedPregnancyValue)) {
                   emrDetailsToSet.pregnancy = '';
@@ -468,8 +456,8 @@ const PreviousInfoModal: React.FC<Props> = ({
           } else {
               emrDetailsToSet.pregnancy = undefined;
           }
-          
-          // 서버에서 받은 값을 표준 영어 값으로 변환
+
+          // 흡연 상태 값 매핑
           const mappedSmokeValue = mapServerValueToStandardValue(emrDetailsToSet.social_history_smoke || '', 'smoke');
           if (!SMOKE_OPTIONS.some(option => option.value === mappedSmokeValue)) {
             emrDetailsToSet.social_history_smoke = '';
@@ -503,7 +491,7 @@ const PreviousInfoModal: React.FC<Props> = ({
           Alert.alert(t.dataFetchFailedTitle, response.data.message || t.cannotFetchPatientInfo);
         }
       } catch (error) {
-        console.error('[PreviousInfoModal] /getUserPreStatus API 호출 중 오류 발생:', error);
+        console.error('[PreviousInfoModal] /getUserPreStatus API 오류:', error);
         Alert.alert(t.errorTitle, t.errorFetchingPatientInfo);
       } finally {
         setIsFetchingData(false);
@@ -511,7 +499,7 @@ const PreviousInfoModal: React.FC<Props> = ({
     };
 
     fetchUserDataAndEmr();
-  }, [visible, userEmail, appIp, isUserFemale, language]); // language를 dependency에 추가
+  }, [visible, userEmail, appIp, isUserFemale, language]); // 언어 dependency 추가
 
   const handleInputChange = (field: keyof EmrData, value: string) => {
     setEditableData(prev => ({ ...prev, [field]: value }));
@@ -552,14 +540,14 @@ const PreviousInfoModal: React.FC<Props> = ({
         familyHistory: dataToSave.family_history || "",
         currentMedications: dataToSave.medication || "",
         allergies: dataToSave.allergies || "",
-        lang: language // Add current language setting
+        lang: language // 현재 언어 설정 추가
     };
     if (!isUserFemale) {
         payload.pregnancyPossibility = "";
     }
     setIsSubmitting(true);
 
-    // Log the request for debugging
+    // 디버그용 요청 로그
     console.log('=== PreviousInfoModal 저장 요청 ===');
     console.log('URL:', `http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall/user_pastinfo_save`);
     console.log('Language:', language);

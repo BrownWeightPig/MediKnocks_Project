@@ -3,17 +3,18 @@ import { Platform } from 'react-native';
 import { logger } from './logger';
 
 class PermissionHandler {
+  // 기본 권한 목록 가져오기
   get basicPermissions() {
     const permissions: Permission[] = [];
 
     if (Platform.OS === 'android') {
-      permissions.push(PERMISSIONS.ANDROID.CAMERA, PERMISSIONS.ANDROID.RECORD_AUDIO, PERMISSIONS.ANDROID.BLUETOOTH_CONNECT);  // 마이크 권한 추가
+      // Android 기본 권한 설정
+      permissions.push(PERMISSIONS.ANDROID.CAMERA, PERMISSIONS.ANDROID.RECORD_AUDIO, PERMISSIONS.ANDROID.BLUETOOTH_CONNECT);
 
+      // Android 버전별 미디어 권한 설정
       if (Platform.Version > 32) {
         permissions.push(
-          PERMISSIONS.ANDROID.READ_MEDIA_AUDIO,
-          //PERMISSIONS.ANDROID.READ_MEDIA_IMAGES,
-          //PERMISSIONS.ANDROID.READ_MEDIA_VIDEO
+          PERMISSIONS.ANDROID.READ_MEDIA_AUDIO
         );
       } else if (Platform.Version > 28) {
         permissions.push(PERMISSIONS.ANDROID.READ_EXTERNAL_STORAGE);
@@ -23,12 +24,14 @@ class PermissionHandler {
     }
 
     if (Platform.OS === 'ios') {
-      permissions.push(PERMISSIONS.IOS.CAMERA, PERMISSIONS.IOS.PHOTO_LIBRARY, PERMISSIONS.IOS.MICROPHONE);  // 마이크 권한 추가
+      // iOS 기본 권한 설정
+      permissions.push(PERMISSIONS.IOS.CAMERA, PERMISSIONS.IOS.PHOTO_LIBRARY, PERMISSIONS.IOS.MICROPHONE);
     }
 
     return permissions;
   }
 
+  // 모든 권한 요청
   async requestPermissions() {
     const results = await requestMultiple(this.basicPermissions);
     logger.log(`basic permission results:\n${JSON.stringify(results, null, 2)}`);

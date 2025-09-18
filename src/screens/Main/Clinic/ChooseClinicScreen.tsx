@@ -1,4 +1,4 @@
-// Main clinic selection screen handling doctor matching and pre-examination flow
+// 의사 매칭 및 예진 플로우를 처리하는 메인 클리닉 선택 화면
 import React, { useEffect, useState, useContext, useRef, useCallback } from 'react';
 import {
   View,
@@ -61,7 +61,7 @@ const ChooseClinicScreen = () => {
   const languageSlideAnim = useRef(new Animated.Value(0)).current;
   const { navigation } = useAppNavigation();
 
-  // Language modal animation
+  // 언어 모달 애니메이션
   useEffect(() => {
     if (isLanguageModalVisible) {
       Animated.timing(languageSlideAnim, {
@@ -117,7 +117,7 @@ const ChooseClinicScreen = () => {
     estimatedTime: '',
   });
 
-  // Format date string for modal display
+  // 모달 표시를 위한 날짜 문자열 포맷
   const formatDateForModal = (dateString: string): string => {
     try {
       const dateObj = new Date(dateString);
@@ -133,7 +133,7 @@ const ChooseClinicScreen = () => {
     }
   };
 
-  // Handle back button - double tap to exit on Android
+  // 백 버튼 처리 - 안드로이드에서 두 번 탭하면 종료
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
@@ -182,7 +182,7 @@ const ChooseClinicScreen = () => {
     }, [language])
   );
 
-  // Handle WebSocket messages - useRef to keep stable reference
+  // WebSocket 메시지 처리 - 안정적인 참조를 위한 useRef 사용
   const processStatusUpdateRef = useRef<((res: any) => void) | null>(null);
 
   const handleWebSocketMessage = useCallback((message: any) => {
@@ -198,7 +198,7 @@ const ChooseClinicScreen = () => {
     }
   }, []);
 
-  // Function to process all status flags and update UI state
+  // 모든 상태 플래그를 처리하고 UI 상태를 업데이트하는 함수
   const processAllStatuses = useCallback((
     status: string,
     isOpenPreChannel: string,
@@ -242,21 +242,21 @@ const ChooseClinicScreen = () => {
     console.log('userSelectMedicalDep:', userSelectMedicalDep);
     console.log('====================');
 
-    // Check status using the new status field from server
+    // 서버에서 받은 새로운 상태 필드를 사용하여 상태 확인
     const isPreExamInProgress = status === 'PRE_EXAMINATION_IN_PROGRESS';
     const isWaitingForDoctor = status === 'WAITING_FOR_DOCTOR';
     const isMainConsultation = status === 'MAIN_CONSULTATION_IN_PROGRESS';
     const isMainConsultationWait = status === 'MAIN_CONSULTATION_WAIT';
 
-    // Update current consultation status
+    // 현재 상담 상태 업데이트
     setCurrentConsultationStatus(status || 'IDLE');
 
-    // Fallback to old field checks for compatibility
-    // Server may send boolean or 'Y'/'N' string values
+    // 호환성을 위한 이전 필드 체크로 폴백
+    // 서버는 불린 또는 'Y'/'N' 문자열 값을 보낼 수 있음
     const isAwaitingPayment = waitPayStatus === 'Y' || (typeof waitPayStatus === 'boolean' && waitPayStatus === true);
     const hasPreChannel = isPreExamInProgress || isOpenPreChannel === 'Y' || (typeof isOpenPreChannel === 'boolean' && isOpenPreChannel === true);
 
-    // Check status first - if already in progress, ignore payment status
+    // 먼저 상태 확인 - 이미 진행 중이면 결제 상태 무시
     if (isPreExamInProgress) {
       console.log('💬 예진 진행 중 - 매칭 화면 표시');
       console.log('Before setIsMatchingInProgress(true)');
@@ -267,7 +267,7 @@ const ChooseClinicScreen = () => {
       setIsAwaitingPrePayment(false);
       setPaymentDueTime(null);
 
-      // Set matching info for pre-examination
+      // 예진을 위한 매칭 정보 설정
       console.log('Setting matchingInfo for PRE_EXAMINATION_IN_PROGRESS');
       setMatchingInfo({
         status: 'PRE_EXAMINATION_IN_PROGRESS',
@@ -292,7 +292,7 @@ const ChooseClinicScreen = () => {
       setPaymentDueTime(null);
 
       let departmentName = 'General';
-      // Check userSelectMedicalDep directly first, then consultationInfo
+      // userSelectMedicalDep를 먼저 직접 확인한 후 consultationInfo 확인
       if (userSelectMedicalDep) {
         if (Array.isArray(userSelectMedicalDep) && userSelectMedicalDep.length > 0) {
           departmentName = userSelectMedicalDep[0];
@@ -347,7 +347,7 @@ const ChooseClinicScreen = () => {
       setIsAwaitingPrePayment(false);
       setPaymentDueTime(null);
     } else if (isAwaitingPayment && !isPreExamInProgress && !isMainConsultation) {
-      // Only show payment screen if not already in a consultation
+      // 상담 중이 아닌 경우에만 결제 화면 표시
       console.log('💳 대기 중인 결제가 있음 - 결제 화면으로 이동');
       setIsAwaitingPrePayment(true);
       setPaymentDueTime(paymentDueTime || null);
@@ -381,7 +381,7 @@ const ChooseClinicScreen = () => {
     setIsLoading(false);
   }, [setIsFullConsultation, setMainConsultationChannelUrl]);
 
-  // Process status update from either WebSocket or HTTP response
+  // WebSocket 또는 HTTP 응답에서 상태 업데이트 처리
   const processStatusUpdate = useCallback((res: any) => {
     console.log('예진 상담사 화면 결정 결과 (클라이언트): ', JSON.stringify(res.data, null, 2));
 
@@ -419,7 +419,7 @@ const ChooseClinicScreen = () => {
       userSelectMedicalDep,
     } = res.data;
 
-    // Process the status and update states accordingly
+    // 상태를 처리하고 그에 따라 상태 업데이트
     processAllStatuses(
       status || 'IDLE',
       isOpenPreChannel,
@@ -442,24 +442,24 @@ const ChooseClinicScreen = () => {
     );
   }, [processAllStatuses]);
 
-  // Update processStatusUpdateRef whenever processStatusUpdate changes
+  // processStatusUpdate가 변경될 때마다 processStatusUpdateRef 업데이트
   useEffect(() => {
     processStatusUpdateRef.current = processStatusUpdate;
   }, [processStatusUpdate]);
 
-  // Set up WebSocket connection when component mounts
+  // 컴포넌트 마운트 시 WebSocket 연결 설정
   useEffect(() => {
     console.log('🟢 ChooseClinic WebSocket setup - email:', userInfo?.email);
     if (userInfo?.email) {
-      // Connect WebSocket
+      // WebSocket 연결
       console.log('🟢 Connecting WebSocket for ChooseClinic...');
       WebSocketManager.connect(userInfo.email);
 
-      // Add message handler
+      // 메시지 핸들러 추가
       console.log('🟢 Adding WebSocket handler for ChooseClinic');
       WebSocketManager.addMessageHandler(handleWebSocketMessage);
 
-      // Request initial status
+      // 초기 상태 요청
       setTimeout(() => {
         console.log('🟢 Requesting initial status from ChooseClinic');
         WebSocketManager.send({
@@ -469,14 +469,14 @@ const ChooseClinicScreen = () => {
       }, 1000);
     }
 
-    // Cleanup: remove handler when component unmounts
+    // 정리: 컴포넌트 언마운트 시 핸들러 제거
     return () => {
       console.log('🔴 Removing WebSocket handler for ChooseClinic');
       WebSocketManager.removeMessageHandler(handleWebSocketMessage);
     };
   }, [userInfo?.email]);
 
-  // Check user pre-examination status and update UI accordingly
+  // 사용자 예진 상태 확인 및 UI 업데이트
   useFocusEffect(
     React.useCallback(() => {
       const checkPreStatus = async () => {
@@ -490,14 +490,14 @@ const ChooseClinicScreen = () => {
           setMainConsultationChannelUrl(null);
           return;
         }
-        // Loading state will be managed by WebSocket status updates
+        // 로딩 상태는 WebSocket 상태 업데이트로 관리
         setIsLoading(false);
       };
       checkPreStatus();
     }, [userInfo.email, processStatusUpdate])
   );
 
-  // Register push notification tokens for calls
+  // 통화를 위한 푸시 알림 토큰 등록
   const registerToken = async () => {
     if (Platform.OS === 'android') {
       const token = await messaging().getToken();
@@ -580,13 +580,13 @@ const ChooseClinicScreen = () => {
     { code: 'jp', label: '日本語' },
   ];
 
-  // Get display label for language code
+  // 언어 코드에 대한 표시 라벨 가져오기
   const getLanguageLabel = (code: string): string => {
     const option = languageOptions.find((opt) => opt.code === code);
     return option ? option.label : 'English';
   };
 
-  // Fetch user call status from server
+  // 서버에서 사용자 통화 상태 가져오기
   const fetchCallStatus = async () => {
     if (!userInfo.email) return;
     try {
@@ -599,7 +599,7 @@ const ChooseClinicScreen = () => {
     }
   };
 
-  // Format email for Sendbird user ID
+  // Sendbird 사용자 ID를 위한 이메일 포맷
   const formatUserId = (email: string): string => {
     return email.replace(/[@]/g, '^');
   };
@@ -608,7 +608,7 @@ const ChooseClinicScreen = () => {
     fetchCallStatus();
   }, [language]);
 
-  // Authenticate user with Sendbird
+  // Sendbird로 사용자 인증
   useEffect(() => {
     const authenticateUser = async () => {
       try {
@@ -624,7 +624,7 @@ const ChooseClinicScreen = () => {
     authenticateUser();
   }, [userInfo.email]);
 
-  // Handle modal slide animation
+  // 모달 슬라이드 애니메이션 처리
   useEffect(() => {
     if (showPreExamRecordModal) {
       _setActualModalVisible(true);
@@ -644,7 +644,7 @@ const ChooseClinicScreen = () => {
     }
   }, [showPreExamRecordModal, slideAnim]);
 
-  // Create new pre-examination channel
+  // 새로운 예진 채널 생성
   const _startNewPreExamination = async () => {
     console.log('새로운 예진 채널 생성 시도 (_startNewPreExamination)');
     console.log('요청 정보:', {
@@ -656,7 +656,7 @@ const ChooseClinicScreen = () => {
     try {
         const res = await axios.post(`http://${APP_IP}:${APP_PORT}/pre_MedicationDepCall`, {
           userEmail: userInfo.email,
-          lang: language, // Send current language setting
+          lang: language,
         });
         console.log('새로운 채널 생성 결과:', res.data);
         const { ChannelUrl: newChannelUrl, payment_due_time: newPaymentDueTime } = res.data;
@@ -696,7 +696,7 @@ const ChooseClinicScreen = () => {
     }
   };
 
-  // Handle main button press - navigate to existing channel or create new one
+  // 메인 버튼 누르기 처리 - 기존 채널로 이동하거나 새 채널 생성
   const handlePrimaryButtonPress = async () => {
     setIsButtonLoading(true);
     try {
@@ -728,7 +728,7 @@ const ChooseClinicScreen = () => {
     }
   };
 
-  // Continue with existing follow-up examination
+  // 기존 재진 검사 계속하기
   const handleModalContinue = async () => {
     setIsLoading(true);
     setIsModalButtonLoading(true);
@@ -757,7 +757,7 @@ const ChooseClinicScreen = () => {
             userEmail: userInfo.email,
             preFollowUp_ChannelUrl: followUp_ChannelUrl,
             preFollowUp_MH_id: followUp_MH_id,
-            lang: language, // Send current language setting
+            lang: language,
           });
 
           console.log('/follow_up API 응답 (클라이언트):', followUpResponse.data);
@@ -798,7 +798,7 @@ const ChooseClinicScreen = () => {
     }
   };
 
-  // Start new examination from modal
+  // 모달에서 새로운 검사 시작
   const handleModalStartNew = async () => {
     setIsLoading(true);
     setIsModalButtonLoading(true);
@@ -857,7 +857,7 @@ const ChooseClinicScreen = () => {
             <View style={styles.matchingWrapper}>
               <View style={styles.matchingContainer}>
                 {(() => {
-                  // Department icon mapping with Active_ prefix
+                  // Active_ 접두사가 있는 부서 아이콘 매핑
                   const departmentImages: { [key: string]: any } = {
                     'Allergy_and_Immunology': require('../../../assets/Active_Allergy_and_Immunology.png'),
                     'Cardiology': require('../../../assets/Active_Cardiology.png'),
@@ -890,7 +890,7 @@ const ChooseClinicScreen = () => {
                     'I_dont_know': require('../../../assets/Active_Idontknow.png'),
                   };
                   
-                  // Check if it's PRE_EXAMINATION_IN_PROGRESS status
+                  // PRE_EXAMINATION_IN_PROGRESS 상태인지 확인
                   if (currentConsultationStatus === 'PRE_EXAMINATION_IN_PROGRESS') {
                     return (
                       <>
@@ -909,7 +909,7 @@ const ChooseClinicScreen = () => {
                     );
                   }
 
-                  // Use first department if array provided
+                  // 배열이 제공되면 첫 번째 부서 사용
                   let departmentToShow = '';
                   if (Array.isArray(matchingInfo.department)) {
                     departmentToShow = matchingInfo.department[0] || 'I_dont_know';
@@ -919,12 +919,12 @@ const ChooseClinicScreen = () => {
                     departmentToShow = 'I_dont_know';
                   }
 
-                  // Replace both spaces and forward slashes with underscores for image key
+                  // 이미지 키를 위해 공백과 슬래시를 모두 언더스코어로 교체
                   const departmentKey = departmentToShow.replace(/[ /]/g, '_');
                   console.log('Department mapping - Original:', departmentToShow, '=> Key:', departmentKey);
                   const departmentImage = departmentImages[departmentKey] || require('../../../assets/Active_Idontknow.png');
                   
-                  // Translate department names based on language
+                  // 언어에 따라 부서 이름 번역
                   const translateDepartmentName = (name: string, lang: string) => {
                     const translations: { [key: string]: { [lang: string]: string } } = {
                       'Allergy and Immunology': {
@@ -1073,12 +1073,12 @@ const ChooseClinicScreen = () => {
                       }
                     };
 
-                    // Check if translation exists for this department and language
+                    // 이 부서와 언어에 대한 번역이 있는지 확인
                     if (translations[name] && translations[name][lang]) {
                       return translations[name][lang];
                     }
 
-                    // If no translation found, return the formatted English name
+                    // 번역을 찾을 수 없으면 포맷된 영어 이름 반환
                     const formatted = name.replace(/_/g, ' ');
                     return formatted;
                   };
@@ -1323,7 +1323,7 @@ const ChooseClinicScreen = () => {
         </TouchableWithoutFeedback>
       </Modal>
 
-      {/* Language Selection Modal - Using Modal component to appear above everything */}
+      {/* 언어 선택 모달 - 모든 것 위에 표시되도록 Modal 컴포넌트 사용 */}
       <Modal
         animationType="none"
         transparent={true}

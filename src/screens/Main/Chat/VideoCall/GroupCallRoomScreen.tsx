@@ -18,7 +18,7 @@ type Props = {
   videoMode?: 'half' | 'full' | 'floating';
 };
 
-// Group video call room screen managing call lifecycle and UI state
+// 그룹 영상통화 화면 컴포넌트
 const GroupCallRoomScreen: React.FC<Props> = ({
   roomId,
   chatChannelUrl,
@@ -43,17 +43,16 @@ const GroupCallRoomScreen: React.FC<Props> = ({
     flipCameraFrontAndBack,
     toggleAudioDevice,
     isSpeakerOn,
-  // Use group call room hook to manage call state and controls
   } = useGroupCallRoom(roomId);
 
-  // Log room and channel information for debugging
+  // 룸과 채널 정보 로깅
   useEffect(() => {
     console.log('[📡 GroupCallRoomScreen] roomId:', roomId);
     console.log('[💬 GroupCallRoomScreen] chatChannelUrl:', chatChannelUrl);
     console.log('[✔️ isFetched:', isFetched);
   }, [roomId, chatChannelUrl, isFetched]);
 
-  // Enter room when fetched and no local participant exists
+  // 룸 입장 처리
   useEffect(() => {
     if (isFetched && room && room.localParticipant == null) {
       room
@@ -67,7 +66,7 @@ const GroupCallRoomScreen: React.FC<Props> = ({
     }
   }, [room, isFetched, chatChannelUrl]);
 
-  // Handle call exit - leave room and notify backend
+  // 통화 종료 처리
   const handleExitCall = async () => {
     if (room) {
       room.exit();

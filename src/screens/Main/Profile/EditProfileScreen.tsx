@@ -1,4 +1,4 @@
-// User profile editing screen with form validation and address autocomplete
+// 프로필 편집 화면
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { View, Text, TextInput, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, Alert, Image, Modal, BackHandler, Platform } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -56,7 +56,7 @@ const EditProfileScreen: React.FC = () => {
   const scrollViewRef = useRef<ScrollView>(null);
   const [openGenderDropdown, setOpenGenderDropdown] = useState(false);
 
-  // Dropdown control callbacks to manage scroll and focus states
+  // 드롭다운 컨트롤 콜백
   const onGenderOpen = useCallback(() => {
     setOpenStateDropdown(false);
     setScrollEnabled(false);
@@ -104,7 +104,7 @@ const EditProfileScreen: React.FC = () => {
     { label: 'WI', value: 'WI' }, { label: 'WY', value: 'WY' }
   ]);
 
-  // Multilingual text translations
+  // 다국어 텍스트
   const texts = {
     en: {
       phoneNumber: 'Phone Number',
@@ -163,11 +163,9 @@ const EditProfileScreen: React.FC = () => {
       etc: 'ETC',
       enterAnyInfoToShareWithDoctor: 'Ingrese cualquier información que desee compartir con su médico de antemano',
       stateSelectPlaceholder: 'Estado',
-      // Feedback Messages
       updateSuccess: '¡Perfil actualizado con éxito!',
       updateFailed: 'Actualización fallida. Por favor, inténtelo de nuevo.',
       updating: 'Actualizando...',
-      // Validation Error Messages
       errorPhoneNumber: 'Se requiere número de teléfono.',
       errorFirstName: 'Se requiere el nombre.',
       errorLastName: 'Se requiere el apellido.',
@@ -198,11 +196,9 @@ const EditProfileScreen: React.FC = () => {
       etc: '기타',
       enterAnyInfoToShareWithDoctor: '의사와 미리 공유하고 싶은 정보를 입력하세요',
       stateSelectPlaceholder: '주',
-      // Feedback Messages
       updateSuccess: '프로필이 성공적으로 업데이트되었습니다!',
       updateFailed: '업데이트 실패. 다시 시도해주세요.',
       updating: '업데이트 중...',
-      // Validation Error Messages
       errorPhoneNumber: '전화번호를 입력해주세요.',
       errorFirstName: '이름을 입력해주세요.',
       errorLastName: '성을 입력해주세요.',
@@ -233,11 +229,9 @@ const EditProfileScreen: React.FC = () => {
       etc: 'その他',
       enterAnyInfoToShareWithDoctor: '医師と事前に共有したい情報を入力してください',
       stateSelectPlaceholder: '州',
-      // Feedback Messages
       updateSuccess: 'プロフィールが正常に更新されました！',
       updateFailed: '更新に失敗しました。もう一度お試しください。',
       updating: '更新中...',
-      // Validation Error Messages
       errorPhoneNumber: '電話番号を入力してください。',
       errorFirstName: '名前を入力してください。',
       errorLastName: '姓を入力してください。',
@@ -246,7 +240,7 @@ const EditProfileScreen: React.FC = () => {
     },
   };
 
-  // Form validation state variables
+  // 폼 유효성 검사 상태
   const [zipCodeError, setZipCodeError] = useState<boolean>(false);
   const [cityError, setCityError] = useState<boolean>(false);
   const [address1Error, setAddress1Error] = useState<boolean>(false);
@@ -271,7 +265,7 @@ const EditProfileScreen: React.FC = () => {
     setDatePickerVisible(true);
   };
 
-  // Handle Android back button to go to previous screen
+  // 안드로이드 뒤로가기 버튼 처리
   useEffect(() => {
     const backAction = () => {
       navigation.goBack();
@@ -283,18 +277,18 @@ const EditProfileScreen: React.FC = () => {
     return () => backHandler.remove();
   }, [navigation]);
 
-  // Validate and save user profile changes to backend
+  // 프로필 변경 사항 저장
   const handleSaveChanges = useCallback(async () => {
     let isValid = true;
 
-    // Reset validation errors
+    // 유효성 오류 초기화
     setFirstNameError(null);
     setLastNameError(null);
     setPhoneNumberError(false);
     setBirthDateError(null);
     setGenderError(null);
 
-    // Validate required fields
+    // 필수 필드 검증
     if (!firstName.trim()) { setFirstNameError(texts[language].errorFirstName); isValid = false; }
     if (!lastName.trim()) { setLastNameError(texts[language].errorLastName); isValid = false; }
     if (!phoneNumber.trim()) { setPhoneNumberError(true); isValid = false; }
@@ -315,7 +309,7 @@ const EditProfileScreen: React.FC = () => {
         return;
     }
 
-    // Prepare data for backend API call
+    // 백엔드 API 호출 데이터 준비
     const backendPayload = {
       email: userInfo.email,
       firstname: firstName.trim(),
@@ -330,7 +324,7 @@ const EditProfileScreen: React.FC = () => {
       userPhoneNumber: phoneNumber.trim(),
     };
 
-    // Prepare data for context update
+    // 컨텍스트 업데이트 데이터 준비
      const contextUpdateData: UserInfo = {
         ...userInfo,
         firstName: firstName.trim(),
@@ -346,7 +340,7 @@ const EditProfileScreen: React.FC = () => {
     };
 
 
-    // Send update request to backend
+    // 백엔드로 업데이트 요청
     setLoading(true);
     try {
       console.log('Sending update payload:', backendPayload);
@@ -408,7 +402,7 @@ const EditProfileScreen: React.FC = () => {
       etc, language, navigation, setUserInfo, texts
   ]);
     
-  // Add save button to header
+  // 헤더에 저장 버튼 추가
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
@@ -571,7 +565,7 @@ const EditProfileScreen: React.FC = () => {
           </View>
         </View>
 
-          {/* Date Picker Modal */}
+          {/* 날짜 선택 모달 */}
           <DateTimePickerModal
             isVisible={datePickerVisible}
             mode="date"
@@ -890,7 +884,7 @@ const styles = StyleSheet.create({
   dropdown: {
     backgroundColor: 'white',
     borderWidth: 0,
-    borderBottomWidth: 5 / 3, // Set border bottom width to 5/3
+    borderBottomWidth: 5 / 3,
     borderBottomColor: '#d3d3d3',
     justifyContent: 'center',
     height: 40,
@@ -940,19 +934,19 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-Regular',
   },
   inputWithHeight: {
-    height: 40, // 동일한 높이 설정
+    height: 40,
   },
   zipCodeContainer: {
-    marginTop: 24, // Zip Code inputContainer에만 marginTop 적용
+    marginTop: 24,
   },
   placeholderText: {
-    color: '#aaaaaa', // 회색 텍스트 색상
+    color: '#aaaaaa',
     fontSize: 16,
     lineHeight: 19,
     fontFamily: 'Figtree-Regular',
   },
   selectedText: {
-    color: 'black', // 검은색 텍스트 색상
+    color: 'black',
     fontSize: 16,
     lineHeight: 19,
     fontFamily: 'Figtree-Regular',
@@ -960,7 +954,7 @@ const styles = StyleSheet.create({
   headerIcon: {
     width: 45,
     height: 45,
-    marginRight: 10, // Adjust as needed for spacing in the header
+    marginRight: 10,
   },
   selectedDiseasesContainer: {
     flexDirection: 'row',
@@ -1005,7 +999,7 @@ const styles = StyleSheet.create({
     margin: 20,
     backgroundColor: 'white',
     borderRadius: 20,
-    padding: 0, // Remove padding to allow header to extend full width
+    padding: 0,
     alignItems: 'center',
     shadowColor: '#000',
     shadowOffset: {
@@ -1125,32 +1119,30 @@ const styles = StyleSheet.create({
   dropdownPlaceholderText: {
     fontSize: 16,
     lineHeight: 19,
-    fontFamily: 'Figtree-Regular', // 원하는 폰트
+    fontFamily: 'Figtree-Regular',
     color: '#9CABAD',
   },
-  // 드롭다운에서 선택된 항목의 텍스트 스타일
   dropdownSelectedText: {
     fontSize: 16,
     lineHeight: 19,
-    fontFamily: 'Figtree-Regular', // 원하는 폰트
+    fontFamily: 'Figtree-Regular',
     color: '#2F3637',
   },
   focusedDropdownPicker: {
     borderColor: '#01B6CD',
     borderWidth: 2,
   },
-  // ETC 입력 필드 스타일
   longTextInput: {
     borderWidth: 1,
     borderColor: '#9CABAD',
     borderRadius: 15,
     backgroundColor: 'white',
     paddingHorizontal: 6,
-    paddingVertical: 10, // 패딩 추가
-    minHeight: 48, // 높이 조정
+    paddingVertical: 10,
+    minHeight: 48,
   },
   inputWithPadding: {
-    paddingHorizontal: 15, // 텍스트와 입력 필드의 왼쪽 간격 조정
+    paddingHorizontal: 15,
     paddingTop: 8,
     paddingBottom: 8,
     fontSize: 16,
@@ -1227,10 +1219,10 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   scrollContentContainer: {
-    paddingBottom: 10, // Add padding to account for the button
+    paddingBottom: 10,
   },
   scrollBottomPadding: {
-    height: 60, // Additional padding at the bottom of scroll content
+    height: 60,
   },
   buttonWrapper: {
     position: 'absolute',
@@ -1256,11 +1248,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Figtree-Bold',
   },
   disabledDropdown: {
-    backgroundColor: '#E0E0E0', // 비활성화된 드롭다운에 회색 배경
+    backgroundColor: '#E0E0E0',
     borderColor: '#9E9E9E',
   },
   disabledDropdownText: {
-    color: '#9E9E9E', // 비활성화된 드롭다운의 텍스트 색상
+    color: '#9E9E9E',
   },
   labelBirth: {
     fontSize: normalize(16),

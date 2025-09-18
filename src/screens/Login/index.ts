@@ -1,6 +1,5 @@
-// Login Library - Export all login-related screens
+// 로그인 관련 화면 export
 export { default as ConnectScreen } from './ConnectScreen';
 export { default as ForgotPasswordScreen } from './ForgotPasswordScreen';
 export { default as LanguageSelectOverlay } from './LanguageSelectOverlay';
 export { default as LoginDetailScreen } from './LoginDetailScreen';
-export { default as PasswordSetScreen } from './PasswordSetScreen';
