@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep:*)",
+      "Bash(./gradlew:*)",
+      "Bash(cp:*)",
+      "Bash(mkdir:*)",
+      "Bash(mv:*)",
+      "Bash(sed:*)",
+      "Bash(rm:*)",
+      "Bash(npx react-native start:*)",
+      "Bash(watchman watch-del-all:*)",
+      "Bash(tree:*)",
+      "Bash(find:*)",
+      "Bash(pod install:*)",
+      "Bash(pod cache clean:*)",
+      "Bash(git checkout:*)",
+      "Bash(npx react-native run-ios:*)",
+      "Bash(pod update:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(npm search:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)"
+    ],
+    "deny": [],
+    "ask": [],
+    "additionalDirectories": [
+      "/Users/chageonmin/Desktop"
+    ]
+  }
+}
